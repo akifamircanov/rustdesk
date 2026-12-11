@@ -96,7 +96,7 @@ jobs:
         shell: pwsh
         run: |
           $patch = Join-Path $env:GITHUB_WORKSPACE '.github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff'
-          git -C $env:FLUTTER_ROOT apply $patch
+          git -C $env:FLUTTER_ROOT -c core.autocrlf=false apply --ignore-space-change $patch
 
       - name: Get Flutter packages (lockfile enforced)
         # `flutter pub get`, not `flutter packages pub get`: that one only forwards to `dart pub`.
@@ -140,7 +140,7 @@ jobs:
 
       - name: Apply A-SERVICE device ID generation
         shell: bash
-        run: git -C libs/hbb_common apply ../../res/a-service/random-device-id.patch
+        run: git -C libs/hbb_common -c core.autocrlf=false apply --ignore-space-change ../../res/a-service/random-device-id.patch
 
       - name: Generate the Windows icon
         run: python res/a-service/make-icon.py

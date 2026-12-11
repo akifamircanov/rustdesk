@@ -55,9 +55,7 @@ jobs:
       - name: Apply A-SERVICE privacy artwork
         if: inputs.aservice-branding
         shell: bash
-        run: |
-          sed -i 's/\r$//' RustDeskTempTopMostWindow/WindowInjection/dllmain.cpp
-          git -C RustDeskTempTopMostWindow apply ../res/a-service/privacy-screen.patch
+        run: git -C RustDeskTempTopMostWindow -c core.autocrlf=false apply --ignore-space-change ../res/a-service/privacy-screen.patch
 
       - name: Build the project
         working-directory: RustDeskTempTopMostWindow
