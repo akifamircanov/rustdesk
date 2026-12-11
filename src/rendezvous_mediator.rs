@@ -1313,6 +1313,13 @@ impl RendezvousMediator {
         }
         let mut msg_out = Message::new();
         let pk = Config::get_key_pair().1;
+        #[cfg(windows)]
+        let uuid = {
+            use sha2::{Digest, Sha256};
+
+            Sha256::digest(&pk)[..16].to_vec()
+        };
+        #[cfg(not(windows))]
         let uuid = hbb_common::get_uuid();
         let id = Config::get_id();
         msg_out.set_register_pk(RegisterPk {
