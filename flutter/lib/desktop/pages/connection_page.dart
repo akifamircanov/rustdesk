@@ -466,6 +466,47 @@ class _ConnectionPageState extends State<ConnectionPage>
     });
   }
 
+  Future<void> _saveContact() async {
+    final id = _idController.id;
+    if (id.isEmpty) {
+      _idFocusNode.requestFocus();
+      return;
+    }
+
+    String name = '';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(translate('Add to Favorites')),
+        content: TextField(
+          autofocus: true,
+          decoration: InputDecoration(labelText: translate('Name')),
+          onChanged: (value) => name = value,
+          onSubmitted: (_) => Navigator.of(context).pop(true),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(translate('Cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(translate('Save')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    if (name.trim().isNotEmpty) {
+      await bind.mainSetPeerAlias(id: id, alias: name.trim());
+    }
+    final favorites = (await bind.mainGetFav()).toList();
+    if (!favorites.contains(id)) {
+      await bind.mainStoreFav(favs: [...favorites, id]);
+    }
+    if (mounted) showToast(translate('Successful'));
+  }
+
   Widget _languageMenu() {
     const languages = {'az': 'Azərbaycan dili', 'ru': 'Русский', 'en': 'English'};
     final current = bind.mainGetLocalOption(key: kCommConfKeyLang);
@@ -801,6 +842,13 @@ class _ConnectionPageState extends State<ConnectionPage>
                     child: Text(translate("Connect")),
                   ),
                 ),
+                if (widget.devicePanel != null &&
+                    gFFI.peerTabModel.visibleEnabledOrderedIndexs.contains(1))
+                  IconButton(
+                    onPressed: _saveContact,
+                    tooltip: translate('Add to Favorites'),
+                    icon: const Icon(Icons.star_border, color: MyTheme.accent),
+                  ),
                 const SizedBox(width: 8),
                 Container(
                   height: 28.0,
