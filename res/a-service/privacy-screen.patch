@@ -1,0 +1,32 @@
+diff --git a/WindowInjection/dllmain.cpp b/WindowInjection/dllmain.cpp
+--- a/WindowInjection/dllmain.cpp
++++ b/WindowInjection/dllmain.cpp
+@@ -184,8 +184,26 @@
+ 			HDC hdc = BeginPaint(hwnd, &ps);
+ 			if (hdc)
+ 			{
+-				// OnPaintGdi(hwnd, hdc);
+-				OnPaintGdiPlus(hwnd, hdc);
++				RECT rect{};
++				GetClientRect(hwnd, &rect);
++				FillRect(hdc, &rect, static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
++				const int fontHeight = -MulDiv(36, GetDeviceCaps(hdc, LOGPIXELSY), 72);
++				HFONT font = CreateFontW(fontHeight, 0, 0, 0, FW_SEMIBOLD, FALSE, FALSE,
++					FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
++					CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Segoe UI");
++				const HGDIOBJ oldFont = font ? SelectObject(hdc, font) : nullptr;
++				SetBkMode(hdc, TRANSPARENT);
++				SetTextColor(hdc, RGB(228, 180, 81));
++				DrawTextW(hdc, L"Sad\u0259c\u0259 g\u00f6zl\u0259yin", -1, &rect,
++					DT_SINGLELINE | DT_CENTER | DT_VCENTER | DT_NOPREFIX);
++				if (oldFont)
++				{
++					SelectObject(hdc, oldFont);
++				}
++				if (font)
++				{
++					DeleteObject(font);
++				}
+ 				EndPaint(hwnd, &ps);
+ 			}
+ 		}
