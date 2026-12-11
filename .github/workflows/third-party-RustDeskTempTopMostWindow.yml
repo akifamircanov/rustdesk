@@ -3,6 +3,9 @@ name: build RustDeskTempTopMostWindow
 on:
   workflow_call:
     inputs:
+        aservice-branding:
+          type: boolean
+          default: false
         upload-artifact:
           type: boolean
           default: true
@@ -38,6 +41,12 @@ jobs:
     env:
       build_output_dir: RustDeskTempTopMostWindow/WindowInjection/${{ inputs.platform }}/${{ inputs.configuration }}
     steps:
+      - name: Check out A-SERVICE privacy artwork patch
+        if: inputs.aservice-branding
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+
       - name: Add MSBuild to PATH
         uses: microsoft/setup-msbuild@6fb02220983dee41ce7ae257b6f4d8f9bf5ed4ce # v2
 
@@ -45,9 +54,18 @@ jobs:
         run: |
           git clone https://github.com/rustdesk-org/RustDeskTempTopMostWindow RustDeskTempTopMostWindow
 
-      - name: Build the project
+          git -C RustDeskTempTopMostWindow checkout ecd8d6a139eee76845ea66423fb739af450fda90
+
+      - name: Apply A-SERVICE privacy artwork
+        if: inputs.aservice-branding
+        shell: bash
         run: |
-          cd RustDeskTempTopMostWindow && git checkout ecd8d6a139eee76845ea66423fb739af450fda90
+          sed -i 's/\r$//' RustDeskTempTopMostWindow/WindowInjection/dllmain.cpp
+          git -C RustDeskTempTopMostWindow apply ../res/a-service/privacy-screen.patch
+
+      - name: Build the project
+        working-directory: RustDeskTempTopMostWindow
+        run: |
           msbuild ${{ env.project_path }} -p:Configuration=${{ inputs.configuration }} -p:Platform=${{ inputs.platform }} /p:TargetVersion=${{ inputs.target_version }}
 
       - name: Archive build artifacts
