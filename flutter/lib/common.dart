@@ -249,16 +249,16 @@ class MyTheme {
   MyTheme._();
 
   static const Color grayBg = Color(0xFFEFEFF2);
-  static const Color accent = Color(0xFF0071FF);
-  static const Color accent50 = Color(0x770071FF);
-  static const Color accent80 = Color(0xAA0071FF);
+  static const Color accent = Color(0xFFE4B451);
+  static const Color accent50 = Color(0x77E4B451);
+  static const Color accent80 = Color(0xAAE4B451);
   static const Color canvasColor = Color(0xFF212121);
   static const Color border = Color(0xFFCCCCCC);
-  static const Color idColor = Color(0xFF00B6F0);
+  static const Color idColor = Color(0xFFF2CE80);
   static const Color darkGray = Color.fromARGB(255, 148, 148, 148);
   static const Color cmIdColor = Color(0xFF21790B);
   static const Color dark = Colors.black87;
-  static const Color button = Color(0xFF2C8CFF);
+  static const Color button = Color(0xFFE4B451);
   static const Color hoverBorder = Color(0xFF999999);
 
   // ListTile
@@ -472,8 +472,8 @@ class MyTheme {
     useMaterial3: false,
     brightness: Brightness.dark,
     hoverColor: Color.fromARGB(255, 45, 46, 53),
-    scaffoldBackgroundColor: Color(0xFF18191E),
-    dialogBackgroundColor: Color(0xFF18191E),
+    scaffoldBackgroundColor: Color(0xFF100D09),
+    dialogBackgroundColor: Color(0xFF100D09),
     appBarTheme: AppBarTheme(
       shadowColor: Colors.transparent,
     ),
@@ -483,14 +483,14 @@ class MyTheme {
         borderRadius: BorderRadius.circular(18.0),
         side: BorderSide(
           width: 1,
-          color: Color(0xFF24252B),
+          color: Color(0xFF201810),
         ),
       ),
     ),
     scrollbarTheme: scrollbarThemeDark,
     inputDecorationTheme: (isDesktop || isWebDesktop)
         ? InputDecorationTheme(
-            fillColor: Color(0xFF24252B),
+            fillColor: Color(0xFF201810),
             filled: true,
             isDense: true,
             border: OutlineInputBorder(
@@ -509,7 +509,7 @@ class MyTheme {
         color: accent80,
       ),
     ),
-    cardColor: Color(0xFF24252B),
+    cardColor: Color(0xFF201810),
     visualDensity: VisualDensity.adaptivePlatformDensity,
     tabBarTheme: const TabBarTheme(
       labelColor: Colors.white70,
@@ -533,7 +533,7 @@ class MyTheme {
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
         backgroundColor: MyTheme.accent,
-        foregroundColor: Colors.white,
+        foregroundColor: Color(0xFF100D09),
         disabledForegroundColor: Colors.white70,
         disabledBackgroundColor: Colors.white10,
         shape: RoundedRectangleBorder(
@@ -543,7 +543,7 @@ class MyTheme {
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        backgroundColor: Color(0xFF24252B),
+        backgroundColor: Color(0xFF201810),
         side: BorderSide(color: Colors.white12, width: 0.5),
         disabledForegroundColor: Colors.white70,
         foregroundColor: Colors.white70,
@@ -560,9 +560,10 @@ class MyTheme {
         style: MenuStyle(
             backgroundColor: MaterialStatePropertyAll(Color(0xFF121212)))),
     colorScheme: ColorScheme.dark(
-      primary: Colors.blue,
+      primary: accent,
+      onPrimary: Color(0xFF100D09),
       secondary: accent,
-      background: Color(0xFF24252B),
+      background: Color(0xFF201810),
     ),
     popupMenuTheme: PopupMenuThemeData(
         shape: RoundedRectangleBorder(
@@ -577,7 +578,9 @@ class MyTheme {
   );
 
   static ThemeMode getThemeModePreference() {
-    return themeModeFromString(bind.mainGetLocalOption(key: kCommConfKeyTheme));
+    final preference = bind.mainGetLocalOption(key: kCommConfKeyTheme);
+    if (isWindows && preference.isEmpty) return ThemeMode.dark;
+    return themeModeFromString(preference);
   }
 
   static Future<void> changeDarkMode(ThemeMode mode) async {
@@ -3867,7 +3870,76 @@ class _LogoState extends State<_Logo> {
 }
 
 // max 300 x 60
-Widget loadLogo() => const _Logo();
+Widget loadLogo() => isWindows ? const _AServiceLogo() : const _Logo();
+
+class _AServiceLogo extends StatelessWidget {
+  const _AServiceLogo();
+
+  @override
+  Widget build(BuildContext context) {
+    final foreground = Theme.of(context).colorScheme.onSurface;
+    return Semantics(
+      label: 'A-SERVICE Remote',
+      excludeSemantics: true,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const CustomPaint(size: Size(43, 43), painter: _AServiceMark()),
+          const SizedBox(width: 7),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('A-SERVICE',
+                  style: TextStyle(
+                      color: foreground,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800)),
+              const Text('Remote',
+                  style: TextStyle(color: MyTheme.accent, fontSize: 15)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AServiceMark extends CustomPainter {
+  const _AServiceMark();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 48, size.height / 48);
+    final path = Path()
+      ..moveTo(4, 40)
+      ..lineTo(19, 6)
+      ..lineTo(27, 6)
+      ..lineTo(43, 42)
+      ..lineTo(34, 42)
+      ..lineTo(23, 17)
+      ..lineTo(13, 39)
+      ..close();
+    final gold = Paint()
+      ..shader = const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0xFFFFE3A4), Color(0xFFB7771B)],
+      ).createShader(const Rect.fromLTWH(0, 0, 48, 48));
+    canvas.drawPath(path, gold);
+    canvas.drawPath(
+        Path()
+          ..moveTo(9, 29)
+          ..cubicTo(-8, 48, 9, 49, 46, 24)
+          ..cubicTo(17, 38, 4, 43, 9, 29)
+          ..close(),
+        gold);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _AServiceMark oldDelegate) => false;
+}
 
 Widget loadIcon(double size) {
   return Image.asset('assets/icon.png',
