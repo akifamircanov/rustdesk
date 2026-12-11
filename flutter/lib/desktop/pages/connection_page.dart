@@ -13,6 +13,7 @@ import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:flutter_hbb/models/peer_model.dart';
+import 'package:flutter_hbb/models/peer_tab_model.dart';
 
 import '../../common.dart';
 import '../../common/formatter/id_formatter.dart';
@@ -211,6 +212,7 @@ class _ConnectionPageState extends State<ConnectionPage>
   final _idController = IDTextEditingController();
   final _peerTabs = GlobalKey<PeerTabPageState>();
   bool _showDashboard = true;
+  int _connectionMode = 0;
 
   final RxBool _idInputFocused = false.obs;
   final FocusNode _idFocusNode = FocusNode();
@@ -402,7 +404,7 @@ class _ConnectionPageState extends State<ConnectionPage>
                     if (model.visibleEnabledOrderedIndexs.contains(entry.$1))
                       navigation(
                         entry.$2,
-                        model.tabTooltip(entry.$1),
+                        PeerTabModel.tabNames[entry.$1],
                         () => openPeers(entry.$1),
                         selected: !_showDashboard && model.currentTab == entry.$1,
                       ),
@@ -449,7 +451,12 @@ class _ConnectionPageState extends State<ConnectionPage>
                     )),
                   ),
                   const SizedBox(height: 8),
-                  OnlineStatusWidget(),
+                  Row(
+                    children: [
+                      Expanded(child: OnlineStatusWidget()),
+                      _languageMenu(),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -457,6 +464,78 @@ class _ConnectionPageState extends State<ConnectionPage>
         ],
       );
     });
+  }
+
+  Widget _languageMenu() {
+    const languages = {'az': 'Azərbaycan dili', 'ru': 'Русский', 'en': 'English'};
+    final current = bind.mainGetLocalOption(key: kCommConfKeyLang);
+    return PopupMenuButton<String>(
+      enabled: !isOptionFixed(kCommConfKeyLang),
+      tooltip: translate('Language'),
+      initialValue: current,
+      onSelected: (language) async {
+        await bind.mainSetLocalOption(key: kCommConfKeyLang, value: language);
+        await reloadAllWindows();
+        bind.mainChangeLanguage(lang: language);
+      },
+      itemBuilder: (_) => [
+        for (final language in languages.entries)
+          PopupMenuItem(value: language.key, child: Text(language.value)),
+      ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        child: Row(
+          children: [
+            const Icon(Icons.language, size: 18),
+            if (languages.containsKey(current)) ...[
+              const SizedBox(width: 6),
+              Text(current.toUpperCase()),
+            ],
+            const Icon(Icons.expand_more, size: 16),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _connectDashboardMode() {
+    switch (_connectionMode) {
+      case 1:
+        onConnect(isFileTransfer: true);
+        return;
+      case 2:
+        if (!isTerminalMenuHidden()) onConnect(isTerminal: true);
+        return;
+      case 3:
+        if (!isTcpTunnelingMenuHidden()) onConnect(isTcpTunneling: true);
+        return;
+      default:
+        onConnect();
+    }
+  }
+
+  Widget _connectionModes() {
+    final modes = [
+      (0, Icons.desktop_windows, 'Remote Desktop'),
+      (1, Icons.folder_outlined, 'Transfer file'),
+      if (!isTerminalMenuHidden()) (2, Icons.terminal, 'Terminal'),
+      if (!isTcpTunnelingMenuHidden())
+        (3, Icons.lock_outline, 'TCP tunneling'),
+    ];
+    return Wrap(
+      spacing: 6,
+      runSpacing: 4,
+      children: [
+        for (final mode in modes)
+          ChoiceChip(
+            avatar: Icon(mode.$2, size: 16, color: MyTheme.accent),
+            label: Text(translate(mode.$3)),
+            selected: _connectionMode == mode.$1,
+            selectedColor: const Color(0xFF573A19),
+            onSelected: (_) => setState(() => _connectionMode = mode.$1),
+          ),
+      ],
+    );
   }
 
   Widget _dashboardCard(Widget child) => DecoratedBox(
@@ -623,7 +702,11 @@ class _ConnectionPageState extends State<ConnectionPage>
                             _idController.id = v;
                           },
                           onSubmitted: (_) {
-                            onConnect();
+                            if (widget.devicePanel == null) {
+                              onConnect();
+                            } else {
+                              _connectDashboardMode();
+                            }
                           },
                         ).workaroundFreezeLinuxMint());
                   },
@@ -703,12 +786,13 @@ class _ConnectionPageState extends State<ConnectionPage>
                 if (widget.devicePanel != null)
                   Expanded(
                     child: ElevatedButton.icon(
-                      onPressed: () => onConnect(),
+                      onPressed: _connectDashboardMode,
                       icon: const Icon(Icons.swap_horiz),
                       label: Text(translate('Connect')),
                     ),
                   )
-                else SizedBox(
+                else
+                  SizedBox(
                   height: 28.0,
                   child: ElevatedButton(
                     onPressed: () {
@@ -813,6 +897,10 @@ class _ConnectionPageState extends State<ConnectionPage>
                 ),
               ]),
             ),
+            if (widget.devicePanel != null) ...[
+              const SizedBox(height: 12),
+              _connectionModes(),
+            ],
           ],
         ),
       ),
