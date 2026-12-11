@@ -189,7 +189,16 @@ class _OnlineStatusWidgetState extends State<OnlineStatusWidget> {
 
 /// Connection page for connecting to a remote peer.
 class ConnectionPage extends StatefulWidget {
-  const ConnectionPage({Key? key}) : super(key: key);
+  const ConnectionPage({
+    Key? key,
+    this.devicePanel,
+    this.openSettings,
+    this.openAbout,
+  }) : super(key: key);
+
+  final Widget? devicePanel;
+  final VoidCallback? openSettings;
+  final VoidCallback? openAbout;
 
   @override
   State<ConnectionPage> createState() => _ConnectionPageState();
@@ -200,6 +209,8 @@ class _ConnectionPageState extends State<ConnectionPage>
     with SingleTickerProviderStateMixin, WindowListener {
   /// Controller for the id input bar.
   final _idController = IDTextEditingController();
+  final _peerTabs = GlobalKey<PeerTabPageState>();
+  bool _showDashboard = true;
 
   final RxBool _idInputFocused = false.obs;
   final FocusNode _idFocusNode = FocusNode();
@@ -303,6 +314,7 @@ class _ConnectionPageState extends State<ConnectionPage>
 
   @override
   Widget build(BuildContext context) {
+    if (widget.devicePanel != null) return _buildDashboard(context);
     final isOutgoingOnly = bind.isOutgoingOnly();
     return Column(
       children: [
@@ -324,6 +336,137 @@ class _ConnectionPageState extends State<ConnectionPage>
       ],
     );
   }
+
+  Widget _buildDashboard(BuildContext context) {
+    final model = gFFI.peerTabModel;
+    return LayoutBuilder(builder: (context, constraints) {
+      final wide = constraints.maxWidth >= 900;
+      Widget navigation(IconData icon, String label, VoidCallback action,
+          {bool selected = false}) {
+        return Tooltip(
+          message: translate(label),
+          child: ListTile(
+            dense: true,
+            selected: selected,
+            selectedTileColor: MyTheme.accent,
+            selectedColor: Colors.black,
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            leading: Icon(icon),
+            title: wide ? Text(translate(label), maxLines: 1) : null,
+            onTap: action,
+          ),
+        );
+      }
+
+      Future<void> openPeers(int index) async {
+        final tabs = _peerTabs.currentState;
+        if (tabs == null || isOptionFixed(kOptionPeerTabIndex)) return;
+        setState(() => _showDashboard = false);
+        await tabs.handleTabSelection(index);
+        await bind.setLocalFlutterOption(
+            k: kOptionPeerTabIndex, v: index.toString());
+      }
+
+      return Row(
+        children: [
+          Container(
+            width: wide ? 211 : 64,
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF100D09), Color(0xFF25180B)],
+              ),
+            ),
+            child: AnimatedBuilder(
+              animation: model,
+              builder: (context, _) => ListView(
+                padding: const EdgeInsets.all(8),
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 18),
+                    child: wide
+                        ? loadLogo()
+                        : const Icon(Icons.desktop_windows,
+                            color: MyTheme.accent),
+                  ),
+                  navigation(Icons.home_outlined, 'Home',
+                      () => setState(() => _showDashboard = true),
+                      selected: _showDashboard),
+                  for (final entry in const [
+                    (0, Icons.devices_outlined),
+                    (1, Icons.star_border),
+                    (3, Icons.contacts_outlined),
+                  ])
+                    if (model.visibleEnabledOrderedIndexs.contains(entry.$1))
+                      navigation(
+                        entry.$2,
+                        model.tabTooltip(entry.$1),
+                        () => openPeers(entry.$1),
+                        selected: !_showDashboard && model.currentTab == entry.$1,
+                      ),
+                  if (!bind.isDisableSettings() && widget.openSettings != null)
+                    navigation(Icons.settings_outlined, 'Settings',
+                        widget.openSettings!),
+                  if (!bind.isDisableSettings() && widget.openAbout != null)
+                    navigation(Icons.info_outline, 'About', widget.openAbout!),
+                ],
+              ),
+            ),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+              child: Column(
+                children: [
+                  if (_showDashboard)
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                          maxHeight: constraints.maxHeight * 0.67),
+                      child: SingleChildScrollView(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              flex: 3,
+                              child: _dashboardCard(widget.devicePanel!),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              flex: 5,
+                              child: _buildRemoteIDTextField(context),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  if (_showDashboard) const SizedBox(height: 10),
+                  Expanded(
+                    child: _dashboardCard(Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: PeerTabPage(key: _peerTabs),
+                    )),
+                  ),
+                  const SizedBox(height: 8),
+                  OnlineStatusWidget(),
+                ],
+              ),
+            ),
+          ),
+        ],
+      );
+    });
+  }
+
+  Widget _dashboardCard(Widget child) => DecoratedBox(
+        decoration: BoxDecoration(
+          color: const Color(0xFF19130E),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFF634A2D)),
+        ),
+        child: child,
+      );
 
   /// Callback for the connect button.
   /// Connects to the selected peer.
@@ -379,11 +522,15 @@ class _ConnectionPageState extends State<ConnectionPage>
   /// Search for a peer.
   Widget _buildRemoteIDTextField(BuildContext context) {
     var w = Container(
-      width: 320 + 20 * 2,
+      width: widget.devicePanel == null ? 320 + 20 * 2 : double.infinity,
       padding: const EdgeInsets.fromLTRB(20, 24, 20, 22),
       decoration: BoxDecoration(
           borderRadius: const BorderRadius.all(Radius.circular(13)),
-          border: Border.all(color: Theme.of(context).colorScheme.background)),
+          color: widget.devicePanel == null ? null : const Color(0xFF19130E),
+          border: Border.all(
+              color: widget.devicePanel == null
+                  ? Theme.of(context).colorScheme.background
+                  : const Color(0xFF634A2D))),
       child: Ink(
         child: Column(
           children: [
@@ -553,7 +700,15 @@ class _ConnectionPageState extends State<ConnectionPage>
             Padding(
               padding: const EdgeInsets.only(top: 13.0),
               child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-                SizedBox(
+                if (widget.devicePanel != null)
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: () => onConnect(),
+                      icon: const Icon(Icons.swap_horiz),
+                      label: Text(translate('Connect')),
+                    ),
+                  )
+                else SizedBox(
                   height: 28.0,
                   child: ElevatedButton(
                     onPressed: () {
