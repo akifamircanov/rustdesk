@@ -59,6 +59,33 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   Widget build(BuildContext context) {
     super.build(context);
     final isIncomingOnly = bind.isIncomingOnly();
+    if (isWindows && !isIncomingOnly && !bind.isOutgoingOnly()) {
+      return _buildBlock(
+        child: ConnectionPage(
+          devicePanel: ChangeNotifierProvider.value(
+            value: gFFI.serverModel,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.desktop_windows,
+                      color: MyTheme.accent),
+                  title: Text(translate('Your Desktop')),
+                ),
+                buildPresetPasswordWarning(),
+                buildTip(context),
+                buildIDBoard(context),
+                const Divider(),
+                buildPasswordBoard(context),
+              ],
+            ),
+          ),
+          openSettings: () => DesktopTabPage.onAddSetting(),
+          openAbout: () =>
+              DesktopTabPage.onAddSetting(initialPage: SettingsTabKey.about),
+        ),
+      );
+    }
     return _buildBlock(
         child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
