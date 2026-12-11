@@ -25,6 +25,7 @@ jobs:
     uses: ./.github/workflows/third-party-RustDeskTempTopMostWindow.yml
     with:
       upload-artifact: true
+      aservice-branding: true
       target: windows-2022
       configuration: Release
       platform: x64
@@ -141,6 +142,9 @@ jobs:
         shell: bash
         run: git -C libs/hbb_common apply ../../res/a-service/random-device-id.patch
 
+      - name: Generate the Windows icon
+        run: python res/a-service/make-icon.py
+
       - name: Build Windows Flutter application
         run: |
           # Windows: build RustDesk
@@ -195,21 +199,6 @@ jobs:
           # Its Windows tests run nowhere else.
           cargo test --locked --release -p clipboard
 
-      - name: find Runner.res
-        # Windows: find Runner.res (compiled from ./flutter/windows/runner/Runner.rc), copy to ./Runner.res
-        # Runner.rc does not contain actual version, but Runner.res does
-        shell: bash
-        run: |
-          runner_res=$(find flutter/build/windows/x64 -iname "Runner.res" -print -quit);
-          if [ "$runner_res" == "" ]; then
-            echo "Runner.res: not found"; exit 1;
-          else
-            echo "Runner.res: $runner_res";
-            cp "$runner_res" ./libs/portable/Runner.res;
-            echo "list ./libs/portable/Runner.res";
-            ls -l ./libs/portable/Runner.res;
-          fi
-
       - name: Download RustDeskTempTopMostWindow artifacts
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
@@ -251,6 +240,17 @@ jobs:
           A_SERVICE_SIGNING_PASSWORD: ${{ secrets.A_SERVICE_SIGNING_PASSWORD }}
         run: ./res/a-service/sign-windows.ps1 -Files @(Get-Item ./dist/A-Service_Remote_x64.exe)
 
+      - name: Smoke test portable extraction
+        shell: pwsh
+        run: |
+          $launcher = Start-Process -FilePath ./dist/A-Service_Remote_x64.exe -ArgumentList '--version' -Wait -PassThru
+          if ($launcher.ExitCode -ne 0) { throw "Portable launcher exited with $($launcher.ExitCode)" }
+          $extracted = Join-Path $env:LOCALAPPDATA 'a-service_remote/A-Service_Remote.exe'
+          $expectedHash = (Get-FileHash ./rustdesk/A-Service_Remote.exe).Hash
+          if ((Get-FileHash -LiteralPath $extracted).Hash -ne $expectedHash) {
+            throw 'Portable payload hash does not match the compiled executable'
+          }
+
       - name: Verify portable PE architecture and record checksum
         shell: pwsh
         run: |
@@ -282,6 +282,14 @@ jobs:
         with:
           submodules: recursive
           persist-credentials: false
+      - name: Archive pinned privacy overlay source
+        shell: bash
+        run: |
+          git clone https://github.com/rustdesk-org/RustDeskTempTopMostWindow "$RUNNER_TEMP/privacy-overlay"
+          git -C "$RUNNER_TEMP/privacy-overlay" archive \
+            --format=tar.gz -o "$RUNNER_TEMP/A-Service_Remote-privacy-source.tar.gz" \
+            ecd8d6a139eee76845ea66423fb739af450fda90
+
       - name: Archive source with submodules and build scripts
         shell: bash
         run: |
@@ -290,5 +298,7 @@ jobs:
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: A-Service_Remote-source
-          path: ${{ runner.temp }}/A-Service_Remote-source.tar.gz
+          path: |
+            ${{ runner.temp }}/A-Service_Remote-source.tar.gz
+            ${{ runner.temp }}/A-Service_Remote-privacy-source.tar.gz
           if-no-files-found: error
