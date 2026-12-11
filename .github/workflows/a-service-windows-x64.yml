@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: a-service-windows-x64-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -229,6 +229,18 @@ jobs:
           $first = Read-DeviceId
           if ((Read-DeviceId) -ne $first) {
             throw 'A-SERVICE device ID changed across process restarts'
+          }
+          $configRoot = Join-Path $env:APPDATA 'A-SERVICE Remote'
+          $config = Get-ChildItem -LiteralPath $configRoot -Recurse -File -Filter 'A-SERVICE Remote.toml' |
+            Select-Object -First 1
+          $env:A_SERVICE_OBSERVED_ID = $first
+          try {
+            python -c 'import os, sys, tomllib; data = tomllib.load(open(sys.argv[1], "rb")); assert data.get("id") == os.environ["A_SERVICE_OBSERVED_ID"] and not data.get("enc_id")' $config.FullName
+          } finally {
+            Remove-Item Env:A_SERVICE_OBSERVED_ID
+          }
+          if ($LASTEXITCODE -ne 0) {
+            throw 'Expected the generated ID in the machine-independent local ID field'
           }
           Rename-Item ./rustdesk/rustdesk.exe 'A-Service_Remote.exe'
 

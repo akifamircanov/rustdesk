@@ -1,22 +1,60 @@
 diff --git a/src/config.rs b/src/config.rs
+index 3a84920..87017ff 100644
 --- a/src/config.rs
 +++ b/src/config.rs
-@@ -1214,7 +1214,18 @@
+@@ -767,6 +767,10 @@ impl Config {
+         }
+     }
+
++    fn uses_local_id() -> bool {
++        cfg!(windows) && APP_NAME.read().unwrap().as_str() == "A-SERVICE Remote"
++    }
++
+     fn load() -> Config {
+         let mut config = Config::load_::<Config>("");
+         let mut store = false;
+@@ -778,7 +782,7 @@ impl Config {
+         if encrypted {
+             config.id = id;
+             id_valid = true;
+-            store |= store2;
++            store |= store2 || Self::uses_local_id();
+         } else if
+         // Comment out for forward compatible
+         // crate::get_modified_time(&Self::file_(""))
+@@ -791,7 +795,7 @@ impl Config {
+             && !decrypt_str_or_original(&config.id, PASSWORD_ENC_VERSION).1
+         {
+             id_valid = true;
+-            store = true;
++            store = !Self::uses_local_id();
+         }
+         if !id_valid {
+             log::warn!("ID is invalid, generating new one");
+@@ -883,6 +887,11 @@ impl Config {
+             config.password =
+                 keep_encrypted_storage_if_plaintext_unchanged(&config.password, &stored.password);
+         }
++        if Self::uses_local_id() {
++            config.enc_id.clear();
++            Config::store_(&config, "");
++            return;
++        }
+         let (stored_id, encrypted, _) =
+             decrypt_str_or_original(&config.enc_id, PASSWORD_ENC_VERSION);
+         if !encrypted || stored_id != config.id {
+@@ -1214,6 +1223,14 @@ impl Config {
              );
          }
- 
-+        #[cfg(target_os = "windows")]
-+        {
-+            if APP_NAME.read().unwrap().as_str() == "A-SERVICE Remote" {
-+                return Some(
-+                    rand::thread_rng()
-+                        .gen_range(1_000_000_000..2_000_000_000)
-+                        .to_string(),
-+                );
-+            }
+
++        if Self::uses_local_id() {
++            return Some(
++                rand::thread_rng()
++                    .gen_range(1_000_000_000..2_000_000_000)
++                    .to_string(),
++            );
 +        }
 +
          #[cfg(not(any(target_os = "android", target_os = "ios")))]
          {
              let mut id = 0u32;
-             if let Ok(Some(ma)) = mac_address::get_mac_address() {
