@@ -29,7 +29,7 @@ import '../../models/platform_model.dart';
 class PeerTabPage extends StatefulWidget {
   const PeerTabPage({Key? key}) : super(key: key);
   @override
-  State<PeerTabPage> createState() => _PeerTabPageState();
+  State<PeerTabPage> createState() => PeerTabPageState();
 }
 
 class _TabEntry {
@@ -42,7 +42,7 @@ EdgeInsets? _menuPadding() {
   return (isDesktop || isWebDesktop) ? kDesktopMenuPadding : null;
 }
 
-class _PeerTabPageState extends State<PeerTabPage>
+class PeerTabPageState extends State<PeerTabPage>
     with SingleTickerProviderStateMixin {
   final List<_TabEntry> entries = [
     _TabEntry(RecentPeersView(
@@ -72,7 +72,7 @@ class _PeerTabPageState extends State<PeerTabPage>
 
   final isOptVisiableFixed = isOptionFixed(kOptionPeerTabVisible);
 
-  _PeerTabPageState() {
+  PeerTabPageState() {
     _loadLocalOptions();
   }
 
