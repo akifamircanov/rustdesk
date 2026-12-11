@@ -4,6 +4,9 @@ fn main() {
         use std::io::Write;
         let mut res = winres::WindowsResource::new();
         res.set_icon("../../res/icon.ico")
+            .set("FileDescription", "A-SERVICE Remote")
+            .set("ProductName", "A-SERVICE Remote")
+            .set("OriginalFilename", "A-Service_Remote_x64.exe")
             .set_language(winapi::um::winnt::MAKELANGID(
                 winapi::um::winnt::LANG_ENGLISH,
                 winapi::um::winnt::SUBLANG_ENGLISH_US,
