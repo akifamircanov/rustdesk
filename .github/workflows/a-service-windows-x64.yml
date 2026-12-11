@@ -38,6 +38,9 @@ jobs:
   build:
     needs: [generate-bridge, build-RustDeskTempTopMostWindow]
     runs-on: windows-2022
+    env:
+      CARGO_PROFILE_RELEASE_LTO: ${{ startsWith(github.ref, 'refs/tags/a-service-v') && 'true' || 'thin' }}
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: ${{ startsWith(github.ref, 'refs/tags/a-service-v') && '1' || '8' }}
     strategy:
       matrix:
         job:
@@ -52,6 +55,13 @@ jobs:
         with:
           persist-credentials: false
           submodules: recursive
+
+      - name: Apply A-SERVICE device ID generation
+        shell: bash
+        run: git -C libs/hbb_common -c core.autocrlf=false apply --unidiff-zero ../../res/a-service/random-device-id.patch
+
+      - name: Generate the Windows icon
+        run: python res/a-service/make-icon.py
 
       - name: Restore bridge files
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
@@ -122,9 +132,14 @@ jobs:
           VCPKG_BINARY_SOURCES: clear
           VCPKG_DEFAULT_HOST_TRIPLET: ${{ matrix.job.vcpkg-triplet }}
         run: |
+          release_triplets="$(cygpath -m "$RUNNER_TEMP")/aservice-triplets"
+          mkdir -p "$release_triplets"
+          cp "$VCPKG_ROOT/triplets/x64-windows-static.cmake" "$release_triplets/"
+          printf '\nset(VCPKG_BUILD_TYPE release)\n' >> "$release_triplets/x64-windows-static.cmake"
           if ! $VCPKG_ROOT/vcpkg \
             install \
             --triplet ${{ matrix.job.vcpkg-triplet }} \
+            --overlay-triplets="$release_triplets" \
             --x-install-root="$VCPKG_ROOT/installed"; then
             find "${VCPKG_ROOT}/" -name "*.log" | while read -r _1; do
               echo "$_1:"
@@ -137,13 +152,6 @@ jobs:
           fi
           head -n 100 "${VCPKG_ROOT}/buildtrees/ffmpeg/build-${{ matrix.job.vcpkg-triplet }}-rel-out.log" || true
         shell: bash
-
-      - name: Apply A-SERVICE device ID generation
-        shell: bash
-        run: git -C libs/hbb_common -c core.autocrlf=false apply --ignore-space-change ../../res/a-service/random-device-id.patch
-
-      - name: Generate the Windows icon
-        run: python res/a-service/make-icon.py
 
       - name: Build Windows Flutter application
         run: |
