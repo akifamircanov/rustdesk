@@ -73,8 +73,11 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                   title: Text(translate('Your Desktop')),
                 ),
                 buildPresetPasswordWarning(),
-                buildTip(context),
-                buildIDBoard(context),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  child: Text(translate('desk_tip')),
+                ),
+                buildIDBoard(context, quickCopy: true),
                 const Divider(),
                 buildPasswordBoard(context),
               ],
@@ -212,7 +215,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     );
   }
 
-  buildIDBoard(BuildContext context) {
+  buildIDBoard(BuildContext context, {bool quickCopy = false}) {
     final model = gFFI.serverModel;
     return Container(
       margin: const EdgeInsets.only(left: 20, right: 11),
@@ -247,7 +250,20 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                                   ?.color
                                   ?.withOpacity(0.5)),
                         ).marginOnly(top: 5),
-                        buildPopupMenu(context)
+                        if (quickCopy)
+                          InkWell(
+                            onTap: () {
+                              Clipboard.setData(
+                                  ClipboardData(text: model.serverId.text));
+                              showToast(translate('Copied'));
+                            },
+                            child: Tooltip(
+                              message: translate('Copy'),
+                              child: const Icon(Icons.copy, size: 17),
+                            ),
+                          )
+                        else
+                          buildPopupMenu(context)
                       ],
                     ),
                   ),

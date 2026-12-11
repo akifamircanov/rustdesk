@@ -393,9 +393,13 @@ class _ConnectionPageState extends State<ConnectionPage>
                         : const Icon(Icons.desktop_windows,
                             color: MyTheme.accent),
                   ),
-                  navigation(Icons.home_outlined, 'Home',
-                      () => setState(() => _showDashboard = true),
-                      selected: _showDashboard),
+                  navigation(Icons.home_outlined, 'Home', () {
+                    setState(() => _showDashboard = true);
+                    if (!isOptionFixed(kOptionPeerTabIndex) &&
+                        model.visibleEnabledOrderedIndexs.contains(0)) {
+                      _peerTabs.currentState?.handleTabSelection(0);
+                    }
+                  }, selected: _showDashboard),
                   for (final entry in const [
                     (0, Icons.devices_outlined),
                     (1, Icons.star_border),
@@ -447,7 +451,7 @@ class _ConnectionPageState extends State<ConnectionPage>
                   Expanded(
                     child: _dashboardCard(Padding(
                       padding: const EdgeInsets.all(8),
-                      child: PeerTabPage(key: _peerTabs),
+                      child: PeerTabPage(key: _peerTabs, dashboard: true),
                     )),
                   ),
                   const SizedBox(height: 8),

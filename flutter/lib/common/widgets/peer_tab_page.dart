@@ -27,7 +27,9 @@ import '../../common.dart';
 import '../../models/platform_model.dart';
 
 class PeerTabPage extends StatefulWidget {
-  const PeerTabPage({Key? key}) : super(key: key);
+  const PeerTabPage({Key? key, this.dashboard = false}) : super(key: key);
+
+  final bool dashboard;
   @override
   State<PeerTabPage> createState() => PeerTabPageState();
 }
@@ -72,7 +74,9 @@ class PeerTabPageState extends State<PeerTabPage>
 
   final isOptVisiableFixed = isOptionFixed(kOptionPeerTabVisible);
 
-  PeerTabPageState() {
+  @override
+  void initState() {
+    super.initState();
     _loadLocalOptions();
   }
 
@@ -84,6 +88,8 @@ class PeerTabPageState extends State<PeerTabPage>
           : int.parse(uiType) == 1
               ? PeerUiType.tile
               : PeerUiType.list;
+    } else if (widget.dashboard) {
+      peerCardUiType.value = PeerUiType.list;
     }
     hideAbTagsPanel.value =
         bind.mainGetLocalOption(key: kOptionHideAbTagsPanel) == 'Y';

@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: a-service-windows-x64-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   SCITER_RUST_VERSION: "1.75"
   LLVM_VERSION: "15.0.6"
@@ -63,40 +67,36 @@ jobs:
         with:
           version: ${{ env.LLVM_VERSION }}
 
-      - name: Install flutter
-        id: flutter
-        # arm64 builds with FLUTTER_WINDOWS_ARM_VERSION (>=3.44); x64 stays on FLUTTER_VERSION.
-        # subosito only ships an x64 Windows SDK (Flutter's release manifest lists x64 only),
-        # so it installs x64 on both arches. The arm64 runner re-bootstraps Dart to arm64 in
-        # the next step.
-        uses: subosito/flutter-action@2783a3f08e1baf891508463f8c6653c258246225  # v2.12.0; https://github.com/subosito/flutter-action/issues/277
-        with:
-          channel: "stable"
-          flutter-version: ${{ matrix.job.arch == 'aarch64' && env.FLUTTER_WINDOWS_ARM_VERSION || env.FLUTTER_VERSION }}
-          architecture: x64
+      - name: Install verified Windows Flutter SDK
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP 'flutter-windows.zip'
+          $destination = Join-Path $env:RUNNER_TEMP 'flutter-sdk'
+          Invoke-WebRequest -Uri "https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_${env:FLUTTER_VERSION}-stable.zip" -OutFile $archive
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne 'b8a7485acd3c6fb23a76b7ac09f89e8d93d62fbff7147c6f5f8c5686d949eeac') {
+            throw 'Flutter SDK archive SHA-256 mismatch'
+          }
+          Expand-Archive -LiteralPath $archive -DestinationPath $destination
+          $flutterRoot = Join-Path $destination 'flutter'
+          "FLUTTER_ROOT=$flutterRoot" >> $env:GITHUB_ENV
+          (Join-Path $flutterRoot 'bin') >> $env:GITHUB_PATH
 
       - name: Replace engine with rustdesk custom flutter engine
         if: ${{ matrix.job.arch == 'x86_64' }}
         run: |
-          flutter doctor -v
           flutter precache --windows
           Invoke-WebRequest -Uri https://github.com/rustdesk/engine/releases/download/main/windows-x64-release.zip -OutFile windows-x64-release.zip
           # The `main` release is re-uploaded in place: a new engine needs its hash here.
           if ((Get-FileHash windows-x64-release.zip -Algorithm SHA256).Hash -ne 'ec8cabf36ee4ff24c8d98de25b00e70781eb03876265aee84d0fe554a110036e') { throw 'windows-x64-release.zip: SHA-256 mismatch' }
           Expand-Archive -Path windows-x64-release.zip -DestinationPath windows-x64-release
-          mv -Force windows-x64-release/*  C:/hostedtoolcache/windows/flutter/stable-${{ env.FLUTTER_VERSION }}-x64/bin/cache/artifacts/engine/windows-x64-release/
+          $engine = Join-Path $env:FLUTTER_ROOT 'bin/cache/artifacts/engine/windows-x64-release'
+          Copy-Item 'windows-x64-release/*' -Destination $engine -Force -Recurse
 
       - name: Patch flutter
-        # x64 stays on Flutter 3.24.5, which needs the dropdown filter patch.
-        # arm64 is on Flutter 3.44 (patched separately below) and does not use this patch.
-        if: ${{ matrix.job.arch == 'x86_64' }}
-        shell: bash
+        shell: pwsh
         run: |
-          cp .github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff $(dirname $(dirname $(which flutter)))
-          cd $(dirname $(dirname $(which flutter)))
-          if [[ "3.24.5" == ${{env.FLUTTER_VERSION}} ]]; then
-            git apply flutter_3.24.4_dropdown_menu_enableFilter.diff
-          fi
+          $patch = Join-Path $env:GITHUB_WORKSPACE '.github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff'
+          git -C $env:FLUTTER_ROOT apply $patch
 
       - name: Get Flutter packages (lockfile enforced)
         # `flutter pub get`, not `flutter packages pub get`: that one only forwards to `dart pub`.
@@ -206,11 +206,30 @@ jobs:
           path: "./rustdesk"
 
 
-      - name: Prepare portable payload and check version
+      - name: Check Windows core startup and stable device ID
         shell: pwsh
         run: |
-          $process = Start-Process -FilePath ./rustdesk/rustdesk.exe -ArgumentList '--version' -Wait -PassThru
+          $client = (Resolve-Path './rustdesk/rustdesk.exe').Path
+          $process = Start-Process -FilePath $client -ArgumentList '--version' -Wait -PassThru
           if ($process.ExitCode -ne 0) { throw "Windows application exited with $($process.ExitCode)" }
+
+          function Read-DeviceId {
+            $output = New-TemporaryFile
+            try {
+              $process = Start-Process -FilePath $client -ArgumentList '--get-id' -Wait -PassThru -RedirectStandardOutput $output.FullName
+              $matches = Get-Content $output.FullName | Where-Object { $_ -match '^1[0-9]{9}$' }
+              if ($process.ExitCode -ne 0 -or @($matches).Count -ne 1) {
+                throw 'Failed to read a generated A-SERVICE device ID'
+              }
+              return $matches
+            } finally {
+              Remove-Item -LiteralPath $output.FullName -Force
+            }
+          }
+          $first = Read-DeviceId
+          if ((Read-DeviceId) -ne $first) {
+            throw 'A-SERVICE device ID changed across process restarts'
+          }
           Rename-Item ./rustdesk/rustdesk.exe 'A-Service_Remote.exe'
 
       - name: Sign official payload
