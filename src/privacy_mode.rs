@@ -111,7 +111,7 @@ lazy_static::lazy_static! {
                 if display_service::is_privacy_mode_mag_supported() {
                     PRIVACY_MODE_IMPL_WIN_MAG
                 } else {
-                    if is_installed() {
+                    if crate::is_rustdesk() && is_installed() {
                         PRIVACY_MODE_IMPL_WIN_VIRTUAL_DISPLAY
                     } else {
                         ""
@@ -452,7 +452,10 @@ pub fn get_supported_privacy_mode_impl() -> Vec<(&'static str, &'static str)> {
             }
         }
 
-        if is_installed() && crate::platform::windows::is_self_service_running() {
+        if crate::is_rustdesk()
+            && is_installed()
+            && crate::platform::windows::is_self_service_running()
+        {
             vec_impls.push((
                 PRIVACY_MODE_IMPL_WIN_VIRTUAL_DISPLAY,
                 "privacy_mode_impl_virtual_display_tip",
