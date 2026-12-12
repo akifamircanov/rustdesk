@@ -241,6 +241,7 @@ fn execute(path: PathBuf, args: Vec<String>, _ui: bool) {
     {
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(winapi::um::winbase::CREATE_NO_WINDOW);
+        cmd.env("ASERVICE_PORTABLE_PATH", &exe);
         if _ui {
             cmd.env(SET_FOREGROUND_WINDOW_ENV_KEY, "1");
         }

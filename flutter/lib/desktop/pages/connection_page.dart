@@ -2,6 +2,7 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -21,6 +22,7 @@ import '../../common/widgets/peer_tab_page.dart';
 import '../../common/widgets/autocomplete.dart';
 import '../../models/platform_model.dart';
 import '../../desktop/widgets/material_mod_popup_menu.dart' as mod_menu;
+import '../windows_sandbox.dart';
 
 class OnlineStatusWidget extends StatefulWidget {
   const OnlineStatusWidget({Key? key, this.onSvcStatusChanged})
@@ -412,6 +414,16 @@ class _ConnectionPageState extends State<ConnectionPage>
                         () => openPeers(entry.$1),
                         selected: !_showDashboard && model.currentTab == entry.$1,
                       ),
+                  if (canLaunchWindowsSandbox)
+                    navigation(Icons.layers_outlined, 'Windows Sandbox', () async {
+                      try {
+                        await launchWindowsSandbox();
+                      } on FileSystemException catch (error) {
+                        if (mounted) showToast(error.message);
+                      } on ProcessException catch (error) {
+                        if (mounted) showToast(error.message);
+                      }
+                    }),
                   if (!bind.isDisableSettings() && widget.openSettings != null)
                     navigation(Icons.settings_outlined, 'Settings',
                         widget.openSettings!),
