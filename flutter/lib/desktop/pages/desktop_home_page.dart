@@ -71,7 +71,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                   leading: const Icon(Icons.desktop_windows,
                       color: MyTheme.accent),
                   title: Text(
-                    translate('Your Desktop'),
+                    translate('This device'),
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.w800,
                         ),
@@ -247,7 +247,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     final model = gFFI.serverModel;
     return Container(
       margin: const EdgeInsets.only(left: 20, right: 11),
-      height: 57,
+      height: quickCopy ? 74 : 57,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.baseline,
         textBaseline: TextBaseline.alphabetic,
@@ -310,7 +310,8 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                           contentPadding: EdgeInsets.only(top: 10, bottom: 10),
                         ),
                         style: TextStyle(
-                          fontSize: 22,
+                          fontSize: quickCopy ? 30 : 22,
+                          fontWeight: quickCopy ? FontWeight.w700 : null,
                         ),
                       ).workaroundFreezeLinuxMint(),
                     ),

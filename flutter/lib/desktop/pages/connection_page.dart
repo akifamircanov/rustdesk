@@ -392,7 +392,7 @@ class _ConnectionPageState extends State<ConnectionPage>
       return Row(
         children: [
           Container(
-            width: wide ? 252 : 64,
+            width: wide ? 260 : 64,
             decoration: const BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
@@ -408,7 +408,7 @@ class _ConnectionPageState extends State<ConnectionPage>
                   padding: const EdgeInsets.all(8),
                   children: [
                     Padding(
-                      padding: const EdgeInsets.only(top: 20, bottom: 34),
+                      padding: const EdgeInsets.only(top: 9, bottom: 58),
                       child: wide
                           ? loadLogo()
                           : const Icon(Icons.desktop_windows,
@@ -459,7 +459,8 @@ class _ConnectionPageState extends State<ConnectionPage>
           ),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+              padding: EdgeInsets.fromLTRB(
+                  17, wide && constraints.maxHeight >= 750 ? 60 : 16, 16, 0),
               child: Column(
                 children: [
                   if (_showDashboard)
@@ -468,7 +469,7 @@ class _ConnectionPageState extends State<ConnectionPage>
                           maxHeight: constraints.maxHeight * 0.67),
                       child: SingleChildScrollView(
                         child: SizedBox(
-                          height: 365,
+                          height: min(388.0, constraints.maxHeight * 0.56),
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
@@ -476,7 +477,7 @@ class _ConnectionPageState extends State<ConnectionPage>
                                 flex: 3,
                                 child: _dashboardCard(widget.devicePanel!),
                               ),
-                              const SizedBox(width: 10),
+                              const SizedBox(width: 14),
                               Expanded(
                                 flex: 5,
                                 child: _buildRemoteIDTextField(context),
@@ -500,26 +501,46 @@ class _ConnectionPageState extends State<ConnectionPage>
                                   const Icon(Icons.access_time,
                                       color: MyTheme.accent),
                                   const SizedBox(width: 10),
-                                  Text(translate('Recent sessions'),
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .titleLarge),
+                                  Expanded(
+                                    child: Text(translate('Recent sessions'),
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleLarge
+                                            ?.copyWith(
+                                                fontWeight: FontWeight.w700)),
+                                  ),
+                                  TextButton.icon(
+                                    onPressed: () => openPeers(0),
+                                    icon: const Icon(Icons.arrow_forward,
+                                        size: 17, color: MyTheme.accent),
+                                    label: Text(translate('View all')),
+                                  ),
                                 ],
                               ),
                             ),
                           Expanded(
-                            child: PeerTabPage(key: _peerTabs, dashboard: true),
+                            child: PeerTabPage(
+                              key: _peerTabs,
+                              dashboard: true,
+                              compactRecent: _showDashboard,
+                            ),
                           ),
                         ],
                       ),
                     )),
                   ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(child: OnlineStatusWidget()),
-                      _languageMenu(),
-                    ],
+                  const SizedBox(height: 18),
+                  Container(
+                    constraints: const BoxConstraints(minHeight: 58),
+                    decoration: const BoxDecoration(
+                      border: Border(top: BorderSide(color: Color(0xFF443525))),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(child: OnlineStatusWidget()),
+                        _languageMenu(),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -625,10 +646,10 @@ class _ConnectionPageState extends State<ConnectionPage>
 
   Widget _connectionModes() {
     final modes = [
-      (0, Icons.desktop_windows, 'Remote Desktop'),
-      (1, Icons.folder_outlined, 'Transfer file'),
+      (0, Icons.desktop_windows, 'Remote desktop'),
+      (1, Icons.folder_outlined, 'File transfer'),
       if (!isTerminalMenuHidden()) (2, Icons.terminal, 'Terminal'),
-      if (!isTcpTunnelingMenuHidden()) (3, Icons.lock_outline, 'TCP tunneling'),
+      if (!isTcpTunnelingMenuHidden()) (3, Icons.lock_outline, 'TCP tunnel'),
     ];
     return Row(
       children: [
@@ -791,7 +812,21 @@ class _ConnectionPageState extends State<ConnectionPage>
                   children: [
                     const Icon(Icons.link, size: 30, color: MyTheme.accent),
                     const SizedBox(width: 12),
-                    Expanded(child: getConnectionPageTitle(context, false)),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(translate('Remote connection'),
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleLarge
+                                  ?.copyWith(fontWeight: FontWeight.w800)),
+                          const SizedBox(height: 5),
+                          Text(translate('Enter Remote ID'),
+                              style: Theme.of(context).textTheme.bodyMedium),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               )
@@ -874,6 +909,10 @@ class _ConnectionPageState extends State<ConnectionPage>
                           decoration: InputDecoration(
                               filled: false,
                               counterText: '',
+                              prefixIcon: widget.devicePanel == null
+                                  ? null
+                                  : const Icon(Icons.person_outline,
+                                      color: MyTheme.accent),
                               hintText: _idInputFocused.value
                                   ? null
                                   : translate('Enter Remote ID'),
@@ -1107,8 +1146,9 @@ class _ConnectionPageState extends State<ConnectionPage>
         ),
       ),
     );
-    return Container(
-        constraints: const BoxConstraints(maxWidth: 600), child: w);
+    return widget.devicePanel != null
+        ? w
+        : Container(constraints: const BoxConstraints(maxWidth: 600), child: w);
   }
 }
 
