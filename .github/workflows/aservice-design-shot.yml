@@ -1,0 +1,81 @@
+name: Capture A-SERVICE dashboard
+on:
+  push:
+    branches: [a-service/dashboard-image-e0eced2]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  capture:
+    runs-on: windows-2022
+    timeout-minutes: 8
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: A-Service_Remote_x64-preview
+          run-id: 49028322902
+          github-token: ${{ github.token }}
+      - name: Capture the dashboard
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          Add-Type -AssemblyName System.Windows.Forms
+          Add-Type @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class WindowApi {
+            [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr w, IntPtr z, int x, int y, int width, int height, uint flags);
+            [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr w, ref Point p);
+            [StructLayout(LayoutKind.Sequential)] public struct Point { public int X, Y; }
+          }
+          '@
+          if (Get-Command Set-DisplayResolution -ErrorAction SilentlyContinue) {
+            try { Set-DisplayResolution -Width 1366 -Height 960 -Force } catch {}
+          }
+          $config = Join-Path $env:APPDATA 'A-SERVICE Remote/config'
+          New-Item -Path $config -ItemType Directory -Force | Out-Null
+          "[options]`nlang = 'az'" | Set-Content -LiteralPath (Join-Path $config 'A-SERVICE Remote_local.toml')
+          "[options]`ncustom-rendezvous-server = '127.0.0.1'" | Set-Content -LiteralPath (Join-Path $config 'A-SERVICE Remote2.toml')
+          Start-Process -FilePath (Resolve-Path ./A-Service_Remote_x64.exe) -ArgumentList '--no-server'
+          $until = (Get-Date).AddSeconds(100)
+          do {
+            $app = Get-Process -Name A-Service_Remote -ErrorAction SilentlyContinue |
+              Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -eq 'A-SERVICE Remote' } |
+              Select-Object -First 1
+            if ($app) { break }
+            Start-Sleep -Seconds 2
+          } while ((Get-Date) -lt $until)
+          if (-not $app) { throw 'A-SERVICE window did not appear' }
+          $window = $app.MainWindowHandle
+          $screen = [Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+          $width = [Math]::Min(1280, $screen.Width - 24)
+          $height = [Math]::Min(852, $screen.Height - 24)
+          if ($width -lt 950 -or $height -lt 600) { throw 'Screen too small for desktop layout' }
+          if (-not [WindowApi]::SetWindowPos($window, [IntPtr](-1), 12, 12, $width, $height, 0x40)) {
+            throw 'Could not position the A-SERVICE window'
+          }
+          Start-Sleep -Seconds 3
+          $p = [WindowApi+Point]::new()
+          if (-not [WindowApi]::ClientToScreen($window, [ref]$p)) { throw 'Window position unavailable' }
+          $bmp = [Drawing.Bitmap]::new(($width - 24), ($height - 55))
+          $g = [Drawing.Graphics]::FromImage($bmp)
+          try {
+            $g.CopyFromScreen($p.X + 2, $p.Y + 2, 0, 0, $bmp.Size)
+            # The host ID and temporary password are never included in an uploaded capture.
+            $deviceRight = 253 + 16 + [int](($width - 285) * 0.375)
+            $brush = [Drawing.SolidBrush]::new([Drawing.Color]::FromArgb(32, 22, 15))
+            try {
+              $g.FillRectangle($brush, 262, 112, ($deviceRight - 258), 350)
+            } finally {
+              $brush.Dispose()
+            }
+            $bmp.Save((Join-Path $PWD 'A-Service-Dashboard.png'), [Drawing.Imaging.ImageFormat]::Png)
+          } finally {
+            $g.Dispose()
+            $bmp.Dispose()
+          }
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: dashboard-screenshot
+          path: A-Service-Dashboard.png
+          if-no-files-found: error
