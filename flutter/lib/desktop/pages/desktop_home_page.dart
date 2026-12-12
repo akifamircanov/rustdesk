@@ -70,16 +70,44 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                 ListTile(
                   leading: const Icon(Icons.desktop_windows,
                       color: MyTheme.accent),
-                  title: Text(translate('Your Desktop')),
+                  title: Text(
+                    translate('Your Desktop'),
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                  ),
                 ),
                 buildPresetPasswordWarning(),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                   child: Text(translate('desk_tip')),
                 ),
-                buildIDBoard(context, quickCopy: true),
-                const Divider(),
-                buildPasswordBoard(context),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                  child: Container(
+                    padding: const EdgeInsets.only(top: 8),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: const Color(0xFFAD773B)),
+                      gradient: const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [Color(0xFF302013), Color(0xFF14100C)],
+                      ),
+                    ),
+                    child: Column(
+                      children: [
+                        buildIDBoard(context, quickCopy: true),
+                        const Divider(
+                          indent: 18,
+                          endIndent: 18,
+                          color: Color(0xFF6A4B2E),
+                        ),
+                        buildPasswordBoard(context),
+                      ],
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
