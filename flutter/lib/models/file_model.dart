@@ -63,6 +63,7 @@ class FileModel {
 
   late final FileController localController;
   late final FileController remoteController;
+  SelectedItems? transferClipboard;
 
   late final GetSessionID getSessionID;
   late final GetDialogManager getDialogManager;
@@ -99,6 +100,7 @@ class FileModel {
   }
 
   Future<void> close() async {
+    transferClipboard = null;
     await evtLoop.close();
     parent.target?.dialogManager.dismissAll();
     await localController.close();

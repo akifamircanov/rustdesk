@@ -504,7 +504,11 @@ class _FileManagerViewState extends State<FileManagerView> {
                     canRequestFocus: false,
                     skipTraversal: true,
                     onKeyEvent: _onFileListKeyEvent,
-                    child: _buildFileList(context, _fileListScrollController),
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.translucent,
+                      onSecondaryTapUp: isWindows ? _showPasteMenu : null,
+                      child: _buildFileList(context, _fileListScrollController),
+                    ),
                   ),
                 ))
               ],
@@ -1156,6 +1160,20 @@ class _FileManagerViewState extends State<FileManagerView> {
 
           onSecondaryTap() {
             final items = [
+              if (isWindows && !entry.isDrive)
+                mod_menu.PopupMenuItem(
+                  child: Text(translate('Copy to clipboard')),
+                  height: CustomPopupMenuTheme.height,
+                  onTap: () => _copyFiles(selectedItems.items.contains(entry)
+                      ? selectedItems.items
+                      : [entry]),
+                ),
+              if (isWindows && _canPasteFiles)
+                mod_menu.PopupMenuItem(
+                  child: Text(translate('Paste')),
+                  height: CustomPopupMenuTheme.height,
+                  onTap: _pasteFiles,
+                ),
               if (!entry.isDrive &&
                   versionCmp(_ffi.ffiModel.pi.version, "1.3.0") >= 0)
                 mod_menu.PopupMenuItem(
@@ -1388,6 +1406,13 @@ class _FileManagerViewState extends State<FileManagerView> {
   Map<ShortcutActivator, VoidCallback> _fileListKeyBindings() {
     int all() => controller.directory.value.entries.length;
     return {
+      if (isWindows)
+        const SingleActivator(LogicalKeyboardKey.keyC,
+            control: true, includeRepeats: false): () =>
+            _copyFiles(selectedItems.items),
+      if (isWindows)
+        const SingleActivator(LogicalKeyboardKey.keyV,
+            control: true, includeRepeats: false): _pasteFiles,
       const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
           _moveSelectionByKey(-1, false),
       const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
@@ -1419,6 +1444,45 @@ class _FileManagerViewState extends State<FileManagerView> {
       const SingleActivator(LogicalKeyboardKey.numpadEnter):
           _openSelectedDirectory,
     };
+  }
+
+  bool get _canPasteFiles {
+    final items = _ffi.fileModel.transferClipboard;
+    return items != null &&
+        items.isLocal != isLocal &&
+        controller.directory.value.path.isNotEmpty;
+  }
+
+  void _copyFiles(Iterable<Entry> entries) {
+    final copied = SelectedItems(isLocal: isLocal);
+    for (final entry in entries) {
+      copied.add(entry);
+    }
+    if (copied.items.isNotEmpty) _ffi.fileModel.transferClipboard = copied;
+  }
+
+  void _pasteFiles() {
+    final model = _ffi.fileModel;
+    final items = model.transferClipboard;
+    if (items == null || !_canPasteFiles) return;
+    final source = items.isLocal ? model.localController : model.remoteController;
+    unawaited(source.sendFiles(items, controller.directoryData()));
+  }
+
+  void _showPasteMenu(TapUpDetails details) {
+    if (!_canPasteFiles) return;
+    final offset = details.globalPosition;
+    mod_menu.showMenu(
+      context: context,
+      position: RelativeRect.fromLTRB(offset.dx, offset.dy, offset.dx, offset.dy),
+      items: [
+        mod_menu.PopupMenuItem(
+          child: Text(translate('Paste')),
+          height: CustomPopupMenuTheme.height,
+          onTap: _pasteFiles,
+        ),
+      ],
+    );
   }
 
   void _openSelectedDirectory() {
