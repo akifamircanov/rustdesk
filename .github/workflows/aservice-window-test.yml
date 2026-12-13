@@ -1,0 +1,70 @@
+name: Verify A-SERVICE window bounds and startup
+on:
+  push:
+    branches: [a-service/window-check-83074f9]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 9
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: A-Service_Remote_x64-preview
+          run-id: 49129480975
+          github-token: ${{ github.token }}
+      - name: Check the default window position and minimized launch
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms
+          Add-Type @'
+          using System;
+          using System.Runtime.InteropServices;
+          public static class WindowState {
+            [StructLayout(LayoutKind.Sequential)]
+            public struct Rect { public int Left, Top, Right, Bottom; }
+            [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out Rect rect);
+            [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr window);
+            [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out Rect rect, int size);
+          }
+          '@
+          function Find-MainWindow {
+            $until = (Get-Date).AddSeconds(80)
+            do {
+              $app = Get-Process -Name A-Service_Remote -ErrorAction SilentlyContinue |
+                Where-Object { $_.MainWindowHandle -ne 0 -and $_.MainWindowTitle -eq 'A-SERVICE Remote' } |
+                Select-Object -First 1
+              if ($app) { return $app }
+              Start-Sleep -Seconds 2
+            } while ((Get-Date) -lt $until)
+            throw 'A-SERVICE main window did not appear'
+          }
+
+          $config = Join-Path $env:APPDATA 'A-SERVICE Remote/config'
+          New-Item -Path $config -ItemType Directory -Force | Out-Null
+          "[options]`ncustom-rendezvous-server = '127.0.0.1'" |
+            Set-Content -LiteralPath (Join-Path $config 'A-SERVICE Remote2.toml')
+          $exe = (Resolve-Path ./A-Service_Remote_x64.exe).Path
+          Start-Process -FilePath $exe -ArgumentList '--no-server'
+          $app = Find-MainWindow
+          $window = $app.MainWindowHandle
+          $rect = [WindowState+Rect]::new()
+          if ([WindowState]::DwmGetWindowAttribute($window, 9, [ref]$rect, 16) -ne 0 -and
+              -not [WindowState]::GetWindowRect($window, [ref]$rect)) {
+            throw 'Could not query window bounds'
+          }
+          $work = [Windows.Forms.Screen]::FromHandle($window).WorkingArea
+          if ($rect.Left -lt $work.Left -or $rect.Top -lt $work.Top -or
+              $rect.Right -gt $work.Right -or $rect.Bottom -gt $work.Bottom) {
+            throw "Window exceeds work area. Bounds: $($rect.Left),$($rect.Top),$($rect.Right),$($rect.Bottom). Work area: $work"
+          }
+          Write-Host "Main window fits in $($work.Width)x$($work.Height) work area"
+          Stop-Process -Id $app.Id
+          Start-Process -FilePath $exe -ArgumentList '--a-service-start-minimized','--no-server'
+          $app = Find-MainWindow
+          if (-not [WindowState]::IsIconic($app.MainWindowHandle)) {
+            throw 'A-SERVICE did not start minimized'
+          }
+          Write-Host 'Portable launch starts minimized when requested'
