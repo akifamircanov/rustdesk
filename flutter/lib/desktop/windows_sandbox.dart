@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -29,8 +30,21 @@ Future<void> launchWindowsSandbox() async {
     final hostFolder = const HtmlEscape().convert(payload.path);
     final config = File(path.join(staging.path, 'A-Service.wsb'));
     await config.writeAsString(_configuration(hostFolder));
-    await Process.start(sandbox, [config.path],
-        mode: ProcessStartMode.detached);
+    final launcher = await Process.start(sandbox, [config.path]);
+    unawaited(launcher.stdout.drain<void>());
+    unawaited(launcher.stderr.drain<void>());
+    final code = await launcher.exitCode.timeout(
+      const Duration(seconds: 4),
+      onTimeout: () => 0,
+    );
+    if (code != 0) {
+      throw ProcessException(
+        sandbox,
+        [config.path],
+        'Windows Sandbox could not start (exit code $code).',
+        code,
+      );
+    }
   } catch (_) {
     await staging.delete(recursive: true);
     rethrow;
@@ -49,7 +63,7 @@ String _configuration(String hostFolder) => '''
     </MappedFolder>
   </MappedFolders>
   <LogonCommand>
-    <Command>cmd.exe /d /c set ASERVICE_GUEST=1&amp;&amp; copy /y C:\\ASERVICE\\A-Service_Remote_x64.exe C:\\Users\\WDAGUtilityAccount\\A-Service_Remote_x64.exe &amp;&amp; start C:\\Users\\WDAGUtilityAccount\\A-Service_Remote_x64.exe</Command>
+    <Command>cmd.exe /d /c set ASERVICE_GUEST=1&amp;&amp; copy /y C:\\ASERVICE\\A-Service_Remote_x64.exe "%USERPROFILE%\\A-Service_Remote_x64.exe" &amp;&amp; start "" "%USERPROFILE%\\A-Service_Remote_x64.exe"</Command>
   </LogonCommand>
 </Configuration>
 ''';

@@ -840,5 +840,6 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("Remote desktop", "Uzaq masaüstü"),
         ("File transfer", "Fayl ötürülməsi"),
         ("TCP tunnel", "TCP tuneli"),
+        ("Start minimized when signing in to Windows", "Windows-a daxil olduqda kiçildilmiş halda başlat"),
     ].iter().cloned().collect();
 }

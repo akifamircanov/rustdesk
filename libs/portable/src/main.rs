@@ -236,12 +236,18 @@ fn execute(path: PathBuf, args: Vec<String>, _ui: bool) {
     let exe_name = exe.file_name().unwrap_or_default();
     // run executable
     let mut cmd = Command::new(path);
+    #[cfg(not(windows))]
     cmd.args(args);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(winapi::um::winbase::CREATE_NO_WINDOW);
+        let start_minimized = args.iter().any(|arg| arg == "--a-service-start-minimized");
+        cmd.args(args.iter().filter(|arg| arg.as_str() != "--a-service-start-minimized"));
         cmd.env("ASERVICE_PORTABLE_PATH", &exe);
+        if start_minimized {
+            cmd.env("ASERVICE_START_MINIMIZED", "1");
+        }
         if _ui {
             cmd.env(SET_FOREGROUND_WINDOW_ENV_KEY, "1");
         }

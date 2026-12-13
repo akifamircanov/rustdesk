@@ -2395,9 +2395,21 @@ class CanvasModel with ChangeNotifier {
   updateSize() => _size = getSize();
 
   updateViewStyle({refreshMousePos = true, notify = true}) async {
-    final style = await bind.sessionGetViewStyle(sessionId: sessionId);
+    var style = await bind.sessionGetViewStyle(sessionId: sessionId);
     if (style == null) {
       return;
+    }
+    const fitMigration = 'a-service-adaptive-view';
+    if (isWindows &&
+        id.isNotEmpty &&
+        bind.mainGetAppNameSync() == 'A-SERVICE Remote' &&
+        !isOptionFixed(kOptionViewStyle) &&
+        bind.mainGetPeerFlutterOptionSync(id: id, k: fitMigration).isEmpty) {
+      if (style == kRemoteViewStyleOriginal) {
+        style = kRemoteViewStyleAdaptive;
+        await bind.sessionSetViewStyle(sessionId: sessionId, value: style);
+      }
+      bind.mainSetPeerFlutterOptionSync(id: id, k: fitMigration, v: 'Y');
     }
 
     updateSize();

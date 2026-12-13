@@ -22,6 +22,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
 import 'package:window_manager/window_manager.dart';
+import 'package:window_size/window_size.dart' as window_size;
 
 import 'common.dart';
 import 'consts.dart';
@@ -34,6 +35,29 @@ import 'models/platform_model.dart';
 int? kWindowId;
 WindowType? kWindowType;
 late List<String> kBootArgs;
+
+Future<void> _fitMainWindowOnWindows() async {
+  try {
+    if (await windowManager.isMaximized()) return;
+    final window = await window_size.getWindowInfo();
+    final workArea = window.screen?.visibleFrame;
+    if (workArea == null || workArea.isEmpty) return;
+    final frame = window.frame;
+    final width = frame.width.clamp(1.0, workArea.width).toDouble();
+    final height = frame.height.clamp(1.0, workArea.height).toDouble();
+    final bounds = Rect.fromLTWH(
+      frame.left.clamp(workArea.left, workArea.right - width).toDouble(),
+      frame.top.clamp(workArea.top, workArea.bottom - height).toDouble(),
+      width,
+      height,
+    );
+    if (bounds != frame) {
+      await windowManager.setBounds(bounds, ignoreDevicePixelRatio: true);
+    }
+  } catch (error) {
+    debugPrint('Could not fit the main window to the Windows work area: $error');
+  }
+}
 
 Future<void> main(List<String> args) async {
   earlyAssert();
@@ -159,14 +183,21 @@ void runMainApp(bool startService) async {
   windowManager.waitUntilReadyToShow(windowOptions, () async {
     // Restore the location of the main window before window hide or show.
     await restoreWindowPosition(WindowType.Main);
+    if (isWindows && !bind.isIncomingOnly() && !bind.isOutgoingOnly()) {
+      await _fitMainWindowOnWindows();
+    }
     // Check the startup argument, if we successfully handle the argument, we keep the main window hidden.
     final handledByUniLinks = await initUniLinks();
     debugPrint("handled by uni links: $handledByUniLinks");
     if (handledByUniLinks || handleUriLink(cmdArgs: kBootArgs)) {
       windowManager.hide();
     } else {
-      windowManager.show();
-      windowManager.focus();
+      await windowManager.show();
+      if (isWindows && Platform.environment['ASERVICE_START_MINIMIZED'] == '1') {
+        await windowManager.minimize();
+      } else {
+        await windowManager.focus();
+      }
       // Move registration of active main window here to prevent from async visible check.
       rustDeskWinManager.registerActiveWindow(kWindowMainId);
     }

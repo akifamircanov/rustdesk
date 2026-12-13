@@ -3637,7 +3637,22 @@ class _DraggableShowHideState extends State<_DraggableShowHide> {
                 ),
               ))),
         ),
-        if (isWebDesktop)
+        if (isWindows && !isWebDesktop)
+          buttonWrapper(
+            () async {
+              if (await showConnEndAuditDialogCloseCanceled(ffi: widget.ffi)) {
+                return;
+              }
+              closeConnection(id: widget.id);
+            },
+            Tooltip(
+              message: translate('Close'),
+              child: Icon(Icons.close,
+                  size: iconSize, color: _ToolbarTheme.redColor),
+            ),
+            hoverColor: _ToolbarTheme.redColor,
+          )
+        else if (isWebDesktop)
           Obx(() {
             if (collapse.isFalse) {
               return Offstage();

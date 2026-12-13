@@ -27,6 +27,7 @@ import 'package:url_launcher/url_launcher_string.dart';
 
 import '../../common/widgets/dialog.dart';
 import '../../common/widgets/login.dart';
+import '../windows_startup.dart';
 
 const double _kTabWidth = 200;
 const double _kTabHeight = 42;
@@ -601,6 +602,7 @@ class _GeneralState extends State<_General> {
             ),
           ),
       ],
+      if (showPortableStartupOption) const PortableStartupOption(),
       if (!isWeb && !bind.isCustomClient())
         _OptionCheckBox(
           context,
