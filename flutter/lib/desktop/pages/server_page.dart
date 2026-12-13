@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_hbb/common/widgets/audio_input.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';
+import 'package:flutter_hbb/desktop/widgets/windows_cm_window_position.dart';
 import 'package:flutter_hbb/models/chat_model.dart';
 import 'package:flutter_hbb/models/cm_file_model.dart';
 import 'package:flutter_hbb/utils/platform_channel.dart';
@@ -125,6 +126,8 @@ class ConnectionManagerState extends State<ConnectionManager>
     with WidgetsBindingObserver {
   final RxBool _controlPageBlock = false.obs;
   final RxBool _sidePageBlock = false.obs;
+  bool _compactLayout = false;
+  int? _expandedClientId;
 
   ConnectionManagerState() {
     gFFI.serverModel.tabController.onSelected = (client_id_str) {
@@ -175,6 +178,34 @@ class ConnectionManagerState extends State<ConnectionManager>
   @override
   Widget build(BuildContext context) {
     final serverModel = Provider.of<ServerModel>(context);
+    final chatModel = context.watch<ChatModel>();
+    final client =
+        serverModel.clients.length == 1 ? serverModel.clients.single : null;
+    final compact = isWindows &&
+        !serverModel.hideCm &&
+        client != null &&
+        client.authorized &&
+        !client.disconnected &&
+        client.type_() == ClientType.remote &&
+        _expandedClientId != client.id &&
+        !chatModel.isShowCMSidePage;
+    if (compact != _compactLayout) {
+      _compactLayout = compact;
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted || _compactLayout != compact) return;
+        await setWindowsCmWindowBounds(
+          compact
+              ? const Size(195, 54)
+              : chatModel.isShowCMSidePage
+                  ? kConnectionManagerWindowSizeOpenChat
+                  : kConnectionManagerWindowSizeClosedChat,
+          bottom: compact,
+        );
+      });
+    }
+    if (compact && client != null) {
+      return buildCompactSessionPanel(client);
+    }
     pointerHandler(PointerEvent e) {
       if (serverModel.cmHiddenTimer != null) {
         serverModel.cmHiddenTimer!.cancel();
@@ -273,6 +304,71 @@ class ConnectionManagerState extends State<ConnectionManager>
                 },
               ),
             ),
+          );
+  }
+
+  Widget buildCompactSessionPanel(Client client) {
+    final panel = ColoredBox(
+      color: const Color(0xff251b13),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.circle, color: Color(0xffedbd69), size: 8),
+                const SizedBox(width: 5),
+                Expanded(
+                  child: Text(
+                    translate('Connected'),
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Color(0xffffe1ad)),
+                  ),
+                ),
+              ],
+            ),
+            SizedBox(
+              height: 26,
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: translate('More'),
+                    padding: EdgeInsets.zero,
+                    icon: const Icon(Icons.expand_less,
+                        size: 20, color: Color(0xffffe1ad)),
+                    onPressed: () => checkClickTime(client.id, () {
+                      if (!mounted) return;
+                      setState(() => _expandedClientId = client.id);
+                    }),
+                  ),
+                  Expanded(
+                    child: TextButton(
+                      style: TextButton.styleFrom(
+                        padding: EdgeInsets.zero,
+                        foregroundColor: Colors.white,
+                        backgroundColor: const Color(0xff762e2e),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      onPressed: () => checkClickTime(client.id,
+                          () => bind.cmCloseConnection(connId: client.id)),
+                      child: Text(translate('Disconnect'),
+                          overflow: TextOverflow.ellipsis),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    return allowRemoteCMModification()
+        ? panel
+        : buildRemoteBlock(
+            child: _buildKeyEventBlock(panel),
+            block: _controlPageBlock,
+            mask: false,
           );
   }
 
@@ -1086,7 +1182,7 @@ class _CmControlPanel extends StatelessWidget {
           child: buildButton(context, color: Colors.green[700], onClick: () {
             handleAccept(context);
             handleElevate(context);
-            windowManager.minimize();
+            if (!isWindows || model.hideCm) windowManager.minimize();
           },
               text: 'Accept and Elevate',
               icon: Icon(
@@ -1109,7 +1205,11 @@ class _CmControlPanel extends StatelessWidget {
                       color: MyTheme.accent,
                       onClick: () {
                         handleAccept(context);
-                        windowManager.minimize();
+                        if (!isWindows ||
+                            model.hideCm ||
+                            client.type_() != ClientType.remote) {
+                          windowManager.minimize();
+                        }
                       },
                       text: 'Accept',
                       textColor: Colors.white,
