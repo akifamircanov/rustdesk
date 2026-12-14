@@ -191,6 +191,9 @@ void runMainApp(bool startService) async {
     debugPrint("handled by uni links: $handledByUniLinks");
     if (handledByUniLinks || handleUriLink(cmdArgs: kBootArgs)) {
       windowManager.hide();
+    } else if (isWindows &&
+        Platform.environment['ASERVICE_START_IN_TRAY'] == '1') {
+      await windowManager.hide();
     } else {
       await windowManager.show();
       if (isWindows && Platform.environment['ASERVICE_START_MINIMIZED'] == '1') {
@@ -319,17 +322,26 @@ void runMultiWindow(
 
 void runConnectionManagerScreen() async {
   await initEnv(kAppTypeConnectionManager);
+  final hide = await bind.cmGetConfig(name: "hide_cm") == 'true';
+  gFFI.serverModel.hideCm = hide;
+  if (isWindows) {
+    if (hide) {
+      await hideCmWindow(isStartup: true);
+    } else {
+      await showCmWindow(isStartup: true);
+    }
+  }
   _runApp(
     '',
     const DesktopServerPage(),
     MyTheme.currentThemeMode(),
   );
-  final hide = await bind.cmGetConfig(name: "hide_cm") == 'true';
-  gFFI.serverModel.hideCm = hide;
-  if (hide) {
-    await hideCmWindow(isStartup: true);
-  } else {
-    await showCmWindow(isStartup: true);
+  if (!isWindows) {
+    if (hide) {
+      await hideCmWindow(isStartup: true);
+    } else {
+      await showCmWindow(isStartup: true);
+    }
   }
   setResizable(false);
   // Start the uni links handler and redirect links to Native, not for Flutter.
@@ -358,8 +370,10 @@ showCmWindow({bool isStartup = false}) async {
       await windowManager.setOpacity(1);
       await windowManager.focus();
       await windowManager.minimize(); //needed
-      await windowManager.setSizeAlignment(
-          kConnectionManagerWindowSizeClosedChat, Alignment.topRight);
+      if (!isWindows) {
+        await windowManager.setSizeAlignment(
+            kConnectionManagerWindowSizeClosedChat, Alignment.topRight);
+      }
       windowOnTop(null);
     }
   }

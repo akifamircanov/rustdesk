@@ -578,12 +578,16 @@ class MyTheme {
   );
 
   static ThemeMode getThemeModePreference() {
+    if (isWindows) return ThemeMode.dark;
     final preference = bind.mainGetLocalOption(key: kCommConfKeyTheme);
-    if (isWindows && preference.isEmpty) return ThemeMode.dark;
     return themeModeFromString(preference);
   }
 
   static Future<void> changeDarkMode(ThemeMode mode) async {
+    if (isWindows) {
+      Get.changeThemeMode(ThemeMode.dark);
+      return;
+    }
     Get.changeThemeMode(mode);
     if (desktopType == DesktopType.main || isAndroid || isIOS || isWeb) {
       if (mode == ThemeMode.system) {

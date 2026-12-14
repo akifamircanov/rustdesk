@@ -119,6 +119,31 @@ pub fn core_main() -> Option<CoreMainAction> {
         #[cfg(target_os = "windows")]
         let should_check_start_tray = crate::platform::is_self_service_running()
             && crate::platform::is_cur_exe_the_installed();
+        #[cfg(all(windows, feature = "flutter"))]
+        if std::env::var("ASERVICE_START_MINIMIZED").as_deref() == Ok("1")
+            && config::Config::get_option("stop-service") != "Y"
+            && crate::ui_interface::get_builtin_option(keys::OPTION_HIDE_TRAY) != "Y"
+        {
+            let tray_started = if crate::check_process("--tray", true) {
+                true
+            } else {
+                match std::env::current_exe().and_then(|exe| {
+                    std::process::Command::new(exe)
+                        .arg("--tray")
+                        .env_remove("ASERVICE_START_MINIMIZED")
+                        .spawn()
+                }) {
+                    Ok(_) => true,
+                    Err(error) => {
+                        log::warn!("Failed to start the Windows tray: {error}");
+                        false
+                    }
+                }
+            };
+            if tray_started {
+                std::env::set_var("ASERVICE_START_IN_TRAY", "1");
+            }
+        }
         if should_check_start_tray && !crate::check_process("--tray", true) {
             #[cfg(target_os = "linux")]
             hbb_common::allow_err!(crate::platform::check_autostart_config());

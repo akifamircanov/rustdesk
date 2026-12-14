@@ -179,13 +179,12 @@ class ConnectionManagerState extends State<ConnectionManager>
   Widget build(BuildContext context) {
     final serverModel = Provider.of<ServerModel>(context);
     final chatModel = context.watch<ChatModel>();
-    final client =
-        serverModel.clients.length == 1 ? serverModel.clients.single : null;
+    final connected = serverModel.clients.where((client) => !client.disconnected);
+    final client = connected.length == 1 ? connected.single : null;
     final compact = isWindows &&
         !serverModel.hideCm &&
         client != null &&
         client.authorized &&
-        !client.disconnected &&
         client.type_() == ClientType.remote &&
         _expandedClientId != client.id &&
         !chatModel.isShowCMSidePage;
@@ -308,6 +307,10 @@ class ConnectionManagerState extends State<ConnectionManager>
   }
 
   Widget buildCompactSessionPanel(Client client) {
+    final canChangePrivacy = bind.mainSupportedPrivacyModeImpls() != '[]' &&
+        bind.mainGetBuildinOption(
+                key: kOptionEnablePermChangeInAcceptWindow) !=
+            'N';
     final panel = ColoredBox(
       color: const Color(0xff251b13),
       child: Padding(
@@ -342,6 +345,32 @@ class ConnectionManagerState extends State<ConnectionManager>
                       setState(() => _expandedClientId = client.id);
                     }),
                   ),
+                  if (canChangePrivacy)
+                    SizedBox(
+                      width: 32,
+                      child: IconButton(
+                        tooltip: translate('Enable privacy mode'),
+                        padding: EdgeInsets.zero,
+                        icon: Icon(
+                          client.privacyMode
+                              ? Icons.visibility_off
+                              : Icons.visibility,
+                          size: 17,
+                          color: client.privacyMode
+                              ? const Color(0xffedbd69)
+                              : Colors.white70,
+                        ),
+                        onPressed: () => checkClickTime(client.id, () {
+                          if (!mounted || !_compactLayout) return;
+                          final enabled = !client.privacyMode;
+                          bind.cmSwitchPermission(
+                              connId: client.id,
+                              name: 'privacy_mode',
+                              enabled: enabled);
+                          setState(() => client.privacyMode = enabled);
+                        }, localOnly: true),
+                      ),
+                    ),
                   Expanded(
                     child: TextButton(
                       style: TextButton.styleFrom(
@@ -1329,8 +1358,8 @@ class _CmControlPanel extends StatelessWidget {
   }
 }
 
-void checkClickTime(int id, Function() callback) async {
-  if (allowRemoteCMModification()) {
+void checkClickTime(int id, Function() callback, {bool localOnly = false}) async {
+  if (!localOnly && allowRemoteCMModification()) {
     callback();
     return;
   }
