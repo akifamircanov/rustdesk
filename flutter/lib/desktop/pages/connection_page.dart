@@ -406,9 +406,17 @@ class _ConnectionPageState extends State<ConnectionPage>
                   padding: const EdgeInsets.all(8),
                   children: [
                     Padding(
-                      padding: const EdgeInsets.only(top: 9, bottom: 58),
+                      padding: EdgeInsets.only(
+                          top: 9, bottom: wide && isWindows ? 24 : 58),
                       child: wide
-                          ? loadLogo()
+                          ? isWindows
+                              ? Image.asset(
+                                  'assets/a-service-dashboard-logo.png',
+                                  height: 150,
+                                  fit: BoxFit.contain,
+                                  semanticLabel: 'A-SERVICE Remote',
+                                )
+                              : loadLogo()
                           : const Icon(Icons.desktop_windows,
                               color: MyTheme.accent),
                     ),

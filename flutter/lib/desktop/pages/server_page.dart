@@ -1203,13 +1203,28 @@ class _CmControlPanel extends StatelessWidget {
                 key: kOptionHideElevateButtonInAcceptWindow) !=
             'Y';
     final showAccept = model.approveMode != 'password';
+    final offerPrivacyPermission = isWindows &&
+        showAccept &&
+        client.type_() == ClientType.remote &&
+        client.keyboard &&
+        bind.mainSupportedPrivacyModeImpls() != '[]' &&
+        bind.mainGetBuildinOption(
+                key: kOptionEnablePermChangeInAcceptWindow) !=
+            'N';
     return Column(
       mainAxisAlignment: MainAxisAlignment.end,
       children: [
+        if (offerPrivacyPermission)
+          Text(
+            '${translate('Permissions')} · ${translate('Enable privacy mode')}',
+            textAlign: TextAlign.center,
+          ).marginOnly(bottom: 4),
         Offstage(
           offstage: !showElevation || !showAccept,
-          child: buildButton(context, color: Colors.green[700], onClick: () {
-            handleAccept(context);
+          child: buildButton(context, color: Colors.green[700],
+              localOnly: offerPrivacyPermission, onClick: () async {
+            await handleAccept(context, allowPrivacy: offerPrivacyPermission);
+            if (!context.mounted) return;
             handleElevate(context);
             if (!isWindows || model.hideCm) windowManager.minimize();
           },
@@ -1232,8 +1247,10 @@ class _CmControlPanel extends StatelessWidget {
                     buildButton(
                       context,
                       color: MyTheme.accent,
-                      onClick: () {
-                        handleAccept(context);
+                      localOnly: offerPrivacyPermission,
+                      onClick: () async {
+                        await handleAccept(context,
+                            allowPrivacy: offerPrivacyPermission);
                         if (!isWindows ||
                             model.hideCm ||
                             client.type_() != ClientType.remote) {
@@ -1270,6 +1287,7 @@ class _CmControlPanel extends StatelessWidget {
       required String text,
       required Color? textColor,
       String? tooltip,
+      bool localOnly = false,
       GestureTapDownCallback? onTapDown}) {
     assert(!(onClick == null && onTapDown == null));
     Widget textWidget;
@@ -1297,7 +1315,7 @@ class _CmControlPanel extends StatelessWidget {
         borderRadius: borderRadius,
         onTap: () {
           if (onClick == null) return;
-          checkClickTime(client.id, onClick);
+          checkClickTime(client.id, onClick, localOnly: localOnly);
         },
         onTapDown: (details) {
           if (onTapDown == null) return;
@@ -1327,8 +1345,15 @@ class _CmControlPanel extends StatelessWidget {
     bind.cmCloseConnection(connId: client.id);
   }
 
-  void handleAccept(BuildContext context) {
+  Future<void> handleAccept(BuildContext context,
+      {bool allowPrivacy = false}) async {
     final model = Provider.of<ServerModel>(context, listen: false);
+    if (allowPrivacy) {
+      await bind.cmSwitchPermission(
+          connId: client.id, name: 'privacy_mode', enabled: true);
+      if (!context.mounted) return;
+      client.privacyMode = true;
+    }
     model.sendLoginResponse(client, true);
   }
 

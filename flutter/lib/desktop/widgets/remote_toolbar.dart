@@ -844,6 +844,9 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
         state: widget.state,
         setFullscreen: _setFullscreen,
       ));
+      if (isWindows && widget.ffi.connType == ConnType.defaultConn) {
+        toolbarItems.add(_privacyModeShortcut());
+      }
     }
     // Do not show keyboard for camera connection type.
     if (widget.ffi.connType == ConnType.defaultConn &&
@@ -905,6 +908,43 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
       direction: outerAxis,
       mainAxisSize: MainAxisSize.min,
       children: children,
+    );
+  }
+
+  Widget _privacyModeShortcut() {
+    final ffi = widget.ffi;
+    final model = ffi.ffiModel;
+    return ListenableBuilder(
+      listenable: model,
+      builder: (context, _) => Obx(() {
+        final state = PrivacyModeState.find(widget.id);
+        final active = state.isNotEmpty;
+        if (!model.pi.features.privacyMode && !active) {
+          return const SizedBox.shrink();
+        }
+        final mayEnable = model.permissions['privacy_mode'] == true &&
+            model.keyboard &&
+            !model.viewOnly;
+        final options = toolbarPrivacyMode(state, context, widget.id, ffi);
+        final action = options.firstWhereOrNull(
+          (option) => option.onChanged != null && (!active || option.value),
+        );
+        return _IconMenuButton(
+          tooltip: active ? 'Exit privacy mode' : 'Enter privacy mode',
+          icon: Icon(active ? Icons.visibility : Icons.visibility_off, size: 18),
+          color: _ToolbarTheme.blueColor,
+          hoverColor: _ToolbarTheme.hoverBlueColor,
+          onPressed: action == null || (!active && !mayEnable)
+              ? null
+              : () {
+                  if (!active &&
+                      model.permissions['privacy_mode'] != true) {
+                    return;
+                  }
+                  action.onChanged?.call(!active);
+                },
+        );
+      }),
     );
   }
 
