@@ -120,6 +120,8 @@ pub fn core_main() -> Option<CoreMainAction> {
         let should_check_start_tray = crate::platform::is_self_service_running()
             && crate::platform::is_cur_exe_the_installed();
         #[cfg(all(windows, feature = "flutter"))]
+        crate::platform::windows::aservice_register_tray_autostart();
+        #[cfg(all(windows, feature = "flutter"))]
         if std::env::var("ASERVICE_START_MINIMIZED").as_deref() == Ok("1")
             && config::Config::get_option("stop-service") != "Y"
             && crate::ui_interface::get_builtin_option(keys::OPTION_HIDE_TRAY) != "Y"

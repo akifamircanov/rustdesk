@@ -2505,6 +2505,28 @@ pub fn elevate(arg: &str) -> ResultType<bool> {
     )
 }
 
+// A-SERVICE: run at logon, minimized to the tray, for the portable build.
+// Points the per-user Run entry at the portable launcher so its normal
+// --a-service-start-minimized flow brings up the tray without a window.
+#[cfg(feature = "flutter")]
+pub fn aservice_register_tray_autostart() {
+    let portable = std::env::var("ASERVICE_PORTABLE_PATH").unwrap_or_default();
+    if portable.is_empty() {
+        return;
+    }
+    let app_name = crate::get_app_name();
+    let value = format!("\"{portable}\" --a-service-start-minimized");
+    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+    match hkcu.create_subkey("Software\\Microsoft\\Windows\\CurrentVersion\\Run") {
+        Ok((run, _)) => {
+            if let Err(e) = run.set_value(&app_name, &value) {
+                log::warn!("Failed to set A-SERVICE autostart: {e}");
+            }
+        }
+        Err(e) => log::warn!("Failed to open Run key for A-SERVICE autostart: {e}"),
+    }
+}
+
 pub fn run_as_system(arg: &str) -> ResultType<()> {
     let exe = std::env::current_exe()?.to_string_lossy().to_string();
     if impersonate_system::run_as_system(&exe, arg).is_err() {
