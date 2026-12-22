@@ -1214,11 +1214,8 @@ class _CmControlPanel extends StatelessWidget {
     return Column(
       mainAxisAlignment: MainAxisAlignment.end,
       children: [
-        if (offerPrivacyPermission)
-          Text(
-            '${translate('Permissions')} · ${translate('Enable privacy mode')}',
-            textAlign: TextAlign.center,
-          ).marginOnly(bottom: 4),
+        if (isWindows && showAccept && client.type_() == ClientType.remote)
+          _buildPermissionDisclosure(offerPrivacyPermission),
         Offstage(
           offstage: !showElevation || !showAccept,
           child: buildButton(context, color: Colors.green[700],
@@ -1277,6 +1274,49 @@ class _CmControlPanel extends StatelessWidget {
         ),
       ],
     ).marginOnly(bottom: buttonBottomMargin);
+  }
+
+  Widget _buildPermissionDisclosure(bool offerPrivacyPermission) {
+    final items = <String>[
+      'Enable keyboard/mouse',
+      'Enable clipboard',
+      'Enable file transfer',
+    ];
+    if (offerPrivacyPermission) {
+      items.add('Enable privacy mode');
+    }
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.black.withOpacity(0.15),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            translate('Permissions'),
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+          ).marginOnly(bottom: 4),
+          ...items.map((e) => Padding(
+                padding: const EdgeInsets.symmetric(vertical: 1),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.check, size: 13),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(translate(e),
+                          style: const TextStyle(fontSize: 12)),
+                    ),
+                  ],
+                ),
+              )),
+        ],
+      ),
+    );
   }
 
   Widget buildButton(BuildContext context,
