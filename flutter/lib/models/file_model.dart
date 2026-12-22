@@ -679,6 +679,16 @@ class FileController {
           includeHidden: showHidden,
           isRemote: isRemoteToLocal,
           isDir: from.isDirectory);
+      if (!isRemoteToLocal) {
+        final sent = Entry()
+          ..entryType = from.entryType
+          ..name = from.name
+          ..size = from.size
+          ..modifiedTime = from.modifiedTime
+          ..path = PathUtil.join(toPath, from.name, isWindows);
+        jobController.sentToRemote.removeWhere((e) => e.path == sent.path);
+        jobController.sentToRemote.add(sent);
+      }
       debugPrint(
           "path: ${from.path}, toPath: $toPath, to: ${PathUtil.join(toPath, from.name, isWindows)}");
     }
@@ -760,6 +770,22 @@ class FileController {
   }
 
   bool _removeCheckboxRemember = false;
+
+  /// Delete, in one action, the files this session sent to the peer.
+  /// Operator-triggered and visible; reuses the normal remove flow and only
+  /// touches paths recorded at send time, never the peer's own files.
+  Future<void> cleanupSentToRemote() async {
+    if (isLocal) return;
+    final tracked = jobController.sentToRemote.toList();
+    if (tracked.isEmpty) return;
+    final items = SelectedItems(isLocal: false);
+    for (final e in tracked) {
+      items.add(e);
+    }
+    if (items.items.isEmpty) return;
+    await removeAction(items);
+    jobController.sentToRemote.clear();
+  }
 
   Future<void> removeAction(SelectedItems items) async {
     _removeCheckboxRemember = false;
@@ -1052,6 +1078,8 @@ const _kOneWayFileTransferError = 'one-way-file-transfer-tip';
 class JobController {
   static final JobID jobID = JobID();
   final jobTable = List<JobProgress>.empty(growable: true).obs;
+  // Remote paths this session wrote to the peer, for one-click cleanup.
+  final sentToRemote = RxList<Entry>.empty(growable: true);
   final jobResultListener = JobResultListener<Map<String, dynamic>>();
   int _nextTransferConflictBatchId = 1;
   final Map<int, int> _transferConflictJobToBatch = {};

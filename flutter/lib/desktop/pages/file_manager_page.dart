@@ -874,6 +874,22 @@ class _FileManagerViewState extends State<FileManagerView> {
                           color: Theme.of(context).cardColor,
                           hoverColor: Theme.of(context).hoverColor,
                         )),
+                    if (!isLocal)
+                      Obx(() => MenuButton(
+                            tooltip: translate('Clear'),
+                            onPressed: controller
+                                    .jobController.sentToRemote.isNotEmpty
+                                ? () async {
+                                    await controller.cleanupSentToRemote();
+                                  }
+                                : null,
+                            child: Icon(
+                              Icons.delete_sweep_outlined,
+                              color: Theme.of(context).tabBarTheme.labelColor,
+                            ),
+                            color: Theme.of(context).cardColor,
+                            hoverColor: Theme.of(context).hoverColor,
+                          )),
                     menu(isLocal: isLocal),
                   ],
                 ),
