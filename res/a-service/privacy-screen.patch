@@ -17,7 +17,7 @@ diff --git a/WindowInjection/dllmain.cpp b/WindowInjection/dllmain.cpp
 +				const HGDIOBJ oldFont = font ? SelectObject(hdc, font) : nullptr;
 +				SetBkMode(hdc, TRANSPARENT);
 +				SetTextColor(hdc, RGB(228, 180, 81));
-+				DrawTextW(hdc, L"Sad\u0259c\u0259 g\u00f6zl\u0259yin", -1, &rect,
++				DrawTextW(hdc, L"Usta i\u015f g\u00f6r\u00fcr \u2014 ekran m\u00fcv\u0259qq\u0259ti ba\u011fl\u0131d\u0131r", -1, &rect,
 +					DT_SINGLELINE | DT_CENTER | DT_VCENTER | DT_NOPREFIX);
 +				if (oldFont)
 +				{
