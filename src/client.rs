@@ -3382,7 +3382,10 @@ impl LoginConfigHandler {
                 return None;
             }
         }
-        let q = self.image_quality.clone();
+        let mut q = self.image_quality.clone();
+        if q.is_empty() {
+            q = "best".to_owned();
+        }
         if let Some(q) = self.get_image_quality_enum(&q, ignore_default) {
             msg.image_quality = q.into();
         } else if q == "custom" {
