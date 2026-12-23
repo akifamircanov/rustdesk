@@ -37,6 +37,8 @@ jobs:
 
   build:
     needs: [generate-bridge, build-RustDeskTempTopMostWindow]
+    permissions:
+      contents: write
     runs-on: windows-2022
     env:
       CARGO_PROFILE_RELEASE_LTO: ${{ startsWith(github.ref, 'refs/tags/a-service-v') && 'true' || 'thin' }}
@@ -313,6 +315,19 @@ jobs:
           name: ${{ startsWith(github.ref, 'refs/tags/a-service-v') && 'A-Service_Remote_x64-signed' || 'A-Service_Remote_x64-preview' }}
           path: dist/
           if-no-files-found: error
+
+      - name: Publish preview download link
+        if: ${{ github.ref == 'refs/heads/a-service/windows-x64' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete preview-latest --yes --cleanup-tag --repo "$GITHUB_REPOSITORY" || true
+          gh release create preview-latest ./dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "A-Service Remote (preview)" \
+            --notes "Unsigned preview build. Download A-Service_Remote_x64.exe below."
 
   corresponding-source:
     runs-on: ubuntu-24.04
