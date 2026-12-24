@@ -122,10 +122,12 @@ pub fn core_main() -> Option<CoreMainAction> {
         #[cfg(all(windows, feature = "flutter"))]
         crate::platform::windows::aservice_register_tray_autostart();
         #[cfg(all(windows, feature = "flutter"))]
-        if std::env::var("ASERVICE_START_MINIMIZED").as_deref() == Ok("1")
+        if std::env::var("ASERVICE_PORTABLE_PATH").is_ok()
             && config::Config::get_option("stop-service") != "Y"
             && crate::ui_interface::get_builtin_option(keys::OPTION_HIDE_TRAY) != "Y"
         {
+            let start_minimized =
+                std::env::var("ASERVICE_START_MINIMIZED").as_deref() == Ok("1");
             let tray_started = if crate::check_process("--tray", true) {
                 true
             } else {
@@ -142,7 +144,7 @@ pub fn core_main() -> Option<CoreMainAction> {
                     }
                 }
             };
-            if tray_started {
+            if start_minimized && tray_started {
                 std::env::set_var("ASERVICE_START_IN_TRAY", "1");
             }
         }
